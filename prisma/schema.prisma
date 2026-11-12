@@ -63,6 +63,8 @@ model Employee {
   managerId        String?
   contactNumber    String?
   homeAddress      String?
+  dob              String?
+  gender           String?
   // Cloudinary secure_url. Set via the signed direct-upload flow (photo bytes
   // never pass through this server) — see cloudinary-signature.ts.
   photoUrl         String?
