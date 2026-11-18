@@ -22,7 +22,13 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
-    const token = (request.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+    const cookieToken = (request.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+    const authHeader = request.headers.authorization;
+    const bearerToken =
+      typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : undefined;
+    const token = bearerToken || cookieToken;
 
     if (!token) {
       throw new UnauthorizedException('Not signed in.');

@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { UpdateEmployeeDto, UpdateMyProfileDto } from './dto/update-employee.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
@@ -47,6 +47,19 @@ export class EmployeesController {
       throw new BadRequestException('X-Workspace-Id header is required.');
     }
     return this.employeesService.findByUserId(user.sub, organizationId);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  async updateMe(
+    @CurrentUser() user: JwtPayload,
+    @Headers('x-workspace-id') organizationId: string | undefined,
+    @Body() dto: UpdateMyProfileDto,
+  ): Promise<PublicEmployee> {
+    if (!organizationId) {
+      throw new BadRequestException('X-Workspace-Id header is required.');
+    }
+    return this.employeesService.updateMe(user.sub, organizationId, dto);
   }
 
   @Get()

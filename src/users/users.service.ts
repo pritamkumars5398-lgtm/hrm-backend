@@ -27,6 +27,12 @@ const SEED_USERS = [
     name: 'Samuel Okafor',
     avatarInitials: 'SO',
   },
+  {
+    id: 'usr-4',
+    email: 'employee@demo.com',
+    name: 'Amit Patel',
+    avatarInitials: 'AP',
+  },
 ] as const;
 
 const SEED_MEMBERSHIPS = [
@@ -50,6 +56,13 @@ const SEED_MEMBERSHIPS = [
     organizationId: 'org-alderway',
     jobTitle: 'Engineering Manager',
     permissions: ['attendance.view', 'leave.approve', 'performance.view', 'documents.view'],
+  },
+  {
+    id: 'mem-4',
+    userId: 'usr-4',
+    organizationId: 'org-alderway',
+    jobTitle: 'Software Engineer',
+    permissions: ['documents.view'],
   },
 ] as const;
 
@@ -109,6 +122,32 @@ export class UsersService implements OnModuleInit {
             }
           });
         }
+      }
+
+      const existingEmp4 = await this.prisma.employee.findFirst({
+        where: { userId: 'usr-4', organizationId: 'org-alderway' },
+      }).catch(() => null);
+      if (!existingEmp4) {
+        await this.prisma.employee.create({
+          data: {
+            id: 'emp-4',
+            organizationId: 'org-alderway',
+            userId: 'usr-4',
+            firstName: 'Amit',
+            lastName: 'Patel',
+            employeeId: 'EMP-004',
+            department: 'Engineering',
+            jobTitle: 'Software Engineer',
+            employmentType: 'Full-time',
+            workLocation: 'Andheri East, Mumbai',
+            contactNumber: '+91 98204 51120',
+            startDate: new Date('2024-04-08T00:00:00Z'),
+          },
+        }).catch((err) => {
+          if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
+            throw err;
+          }
+        });
       }
 
       this.logger.log(`Seeded ${SEED_USERS.length} demo accounts and memberships`);

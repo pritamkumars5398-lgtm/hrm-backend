@@ -1,6 +1,7 @@
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
+import { json } from 'express';
 import { AppModule } from './app.module';
 
 const logger = new Logger('Bootstrap');
@@ -85,6 +86,17 @@ async function ensureMongoDB(): Promise<void> {
             avatarInitials: 'LM',
             fcmTokens: [],
             createdAt: new Date()
+          },
+          {
+            _id: 'usr-4',
+            id: 'usr-4',
+            email: 'employee@demo.com',
+            passwordHash: DEMO_HASH,
+            requiresPasswordReset: false,
+            name: 'Amit Patel',
+            avatarInitials: 'AP',
+            fcmTokens: [],
+            createdAt: new Date()
           }
         ]);
 
@@ -97,6 +109,9 @@ async function ensureMongoDB(): Promise<void> {
               address: '123 Tech Park',
               industry: 'Software',
               ownerId: 'usr-2',
+              officeName: 'Alderway HQ',
+              geofenceEnabled: false,
+              geofenceRadiusMeters: 250,
               createdAt: new Date()
             }
           },
@@ -146,8 +161,45 @@ async function ensureMongoDB(): Promise<void> {
               'documents.view'
             ],
             createdAt: new Date()
+          },
+          {
+            _id: 'mem-4',
+            id: 'mem-4',
+            userId: 'usr-4',
+            organizationId: 'org-alderway',
+            jobTitle: 'Software Engineer',
+            permissions: [
+              'attendance.view',
+              'leave.view',
+              'documents.view',
+              'timesheets.view',
+              'helpdesk.view'
+            ],
+            createdAt: new Date()
           }
         ]);
+
+        await (db.collection('Employee') as any).updateOne(
+          { _id: 'emp-4' },
+          {
+            $set: {
+              id: 'emp-4',
+              userId: 'usr-4',
+              organizationId: 'org-alderway',
+              employeeId: 'EMP-004',
+              firstName: 'Amit',
+              lastName: 'Patel',
+              jobTitle: 'Software Engineer',
+              department: 'Engineering',
+              startDate: new Date('2023-03-15T00:00:00.000Z'),
+              employmentType: 'FULL_TIME',
+              workLocation: 'Andheri East, Mumbai',
+              contactNumber: '+91 98201 44510',
+              createdAt: new Date()
+            }
+          },
+          { upsert: true }
+        );
         logger.log('Embedded MongoDB pre-seeded with demo accounts successfully.');
         await client.close();
       } catch (seedErr) {
@@ -212,6 +264,7 @@ async function bootstrap() {
   // Enable graceful shutdown hooks to cleanly disconnect Prisma/MongoDB on SIGTERM/SIGINT
   app.enableShutdownHooks();
 
+  app.use(json({ limit: '5mb' }));
   app.use(cookieParser());
 
   // The auth cookie is httpOnly, so the browser only sends it when the frontend
@@ -221,7 +274,11 @@ async function bootstrap() {
     .map((o) => o.trim())
     .filter(Boolean);
 
-  app.enableCors({ origin: origins, credentials: true });
+  app.enableCors({
+    origin: origins,
+    credentials: true,
+    exposedHeaders: ['X-Auth-Token'],
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({

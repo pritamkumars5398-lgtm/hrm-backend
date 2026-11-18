@@ -126,6 +126,13 @@ model Organization {
   attendanceHalfDayThreshold Float?   @default(5.0)
   attendanceWorkingHours     Float?   @default(8.0)
   attendanceHolidays         String[] @default([])
+
+  // Office Geofencing Configuration
+  officeName           String?  @default("Headquarters")
+  geofenceEnabled      Boolean? @default(false)
+  officeLatitude       Float?
+  officeLongitude      Float?
+  geofenceRadiusMeters Int?     @default(250)
 }
 
 
@@ -153,11 +160,57 @@ model AttendanceRecord {
   date           String
   checkIn        DateTime?
   checkOut       DateTime?
+
+  // Punch method, selfie, biometric verification, GPS & geofence metadata
+  checkInMethod              String?
+  checkInLat                 Float?
+  checkInLng                 Float?
+  checkInAccuracy            Float?
+  checkInAddress             String?
+  checkInSelfieUrl           String?
+  checkInBiometricVerified   Boolean?
+  checkInGeofenceStatus      String?
+  checkInDistanceMeters      Float?
+
+  checkOutMethod             String?
+  checkOutLat                Float?
+  checkOutLng                Float?
+  checkOutAccuracy           Float?
+  checkOutAddress            String?
+  checkOutSelfieUrl          String?
+  checkOutBiometricVerified  Boolean?
+  checkOutGeofenceStatus     String?
+  checkOutDistanceMeters     Float?
+
   createdAt      DateTime  @default(now())
   updatedAt      DateTime? @updatedAt
 
   @@unique([employeeId, date])
   @@index([organizationId, date])
+}
+
+model FieldVisit {
+  id                String    @id @map("_id")
+  organizationId    String
+  employeeId        String
+  date              String
+  clientName        String
+  purpose           String
+  address           String?
+  latitude          Float
+  longitude         Float
+  accuracy          Float?
+  notes             String?
+  selfieUrl         String?
+  biometricVerified Boolean   @default(false)
+  status            String    @default("ACTIVE") // ACTIVE | COMPLETED
+  checkedInAt       DateTime  @default(now())
+  checkedOutAt      DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime? @updatedAt
+
+  @@index([organizationId, date])
+  @@index([organizationId, employeeId, date])
 }
 
 model SalaryStructure {

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { toPublicEmployee, type PublicEmployee } from './employee.entity';
-import type { UpdateEmployeeDto } from './dto/update-employee.dto';
+import type { UpdateEmployeeDto, UpdateMyProfileDto } from './dto/update-employee.dto';
 import { writeAuditLog } from '../common/audit-log';
 import { ModuleRef } from '@nestjs/core';
 import { ComplianceService } from '../compliance/compliance.service';
@@ -242,6 +242,44 @@ export class EmployeesService {
       emailById.get(employee.userId) ?? '',
       managerNameById.get(employee.id) ?? null,
       !!leave,
+    );
+  }
+
+  async updateMe(userId: string, organizationId: string, patch: UpdateMyProfileDto): Promise<PublicEmployee> {
+    const existing = await this.prisma.employee.findUnique({
+      where: { userId_organizationId: { userId, organizationId } },
+    });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException('Employee profile not found.');
+    }
+
+    const updated = await this.prisma.employee.update({
+      where: { id: existing.id },
+      data: {
+        ...(patch.contactNumber !== undefined ? { contactNumber: patch.contactNumber.trim() } : {}),
+        ...(patch.homeAddress !== undefined ? { homeAddress: patch.homeAddress.trim() } : {}),
+      },
+    });
+
+    await writeAuditLog(this.prisma, {
+      organizationId,
+      userId,
+      action: 'UPDATE',
+      resource: 'Employee',
+      resourceId: existing.id,
+      result: 'ALLOW',
+      details: { selfServiceProfileUpdate: true },
+    });
+
+    const [emailById, managerNameById] = await Promise.all([
+      this.emailsFor([updated.userId]),
+      this.managerNamesFor([updated]),
+    ]);
+    return toPublicEmployee(
+      updated,
+      emailById.get(updated.userId) ?? '',
+      managerNameById.get(updated.id) ?? null,
+      false,
     );
   }
 

@@ -60,3 +60,13 @@ export class UpdateEmployeeDto {
   @IsOptional()
   managerId?: string;
 }
+
+export class UpdateMyProfileDto {
+  @IsString()
+  @IsOptional()
+  contactNumber?: string;
+
+  @IsString()
+  @IsOptional()
+  homeAddress?: string;
+}

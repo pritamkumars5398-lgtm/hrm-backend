@@ -23,6 +23,7 @@ export class AuthController {
   ): Promise<PublicUser> {
     const { user, token } = await this.authService.signup(dto);
     setAuthCookie(res, token, this.isProduction);
+    res.setHeader('X-Auth-Token', token);
     return user;
   }
 
@@ -34,6 +35,7 @@ export class AuthController {
   ): Promise<PublicUser> {
     const { user, token } = await this.authService.login(dto);
     setAuthCookie(res, token, this.isProduction);
+    res.setHeader('X-Auth-Token', token);
     return user;
   }
 
@@ -47,6 +49,7 @@ export class AuthController {
       credential: dto.credential,
     });
     setAuthCookie(res, token, this.isProduction);
+    res.setHeader('X-Auth-Token', token);
     return user;
   }
 
