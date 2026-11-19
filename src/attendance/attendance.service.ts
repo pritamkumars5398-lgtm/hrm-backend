@@ -125,16 +125,33 @@ export class AttendanceService {
       where: { employeeId_date: { employeeId: employee.id, date: today } },
     });
 
-    if (existing?.checkIn) {
-      throw new ConflictException('You have already checked in today.');
+    if (existing?.checkIn && !existing?.checkOut) {
+      throw new ConflictException('You have already clocked in and your shift is currently in progress.');
     }
 
     const punchData = await this.resolvePunchPayload(organizationId, 'in', dto);
+    // Preserve existing selfie if a new selfie was not provided in this punch
+    if (!punchData.checkInSelfieUrl && existing?.checkInSelfieUrl) {
+      punchData.checkInSelfieUrl = existing.checkInSelfieUrl;
+    }
 
     if (existing) {
       await this.prisma.attendanceRecord.update({
         where: { id: existing.id },
-        data: { checkIn: new Date(), ...punchData },
+        data: {
+          checkIn: new Date(),
+          checkOut: null,
+          checkOutMethod: null,
+          checkOutLat: null,
+          checkOutLng: null,
+          checkOutAccuracy: null,
+          checkOutAddress: null,
+          checkOutSelfieUrl: null,
+          checkOutBiometricVerified: null,
+          checkOutGeofenceStatus: null,
+          checkOutDistanceMeters: null,
+          ...punchData,
+        },
       });
     } else {
       await this.prisma.attendanceRecord.create({

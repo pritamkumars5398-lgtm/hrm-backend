@@ -32,7 +32,7 @@ export class PunchDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(1_500_000)
+  @MaxLength(5_000_000)
   selfieDataUrl?: string;
 
   @IsOptional()
@@ -104,7 +104,7 @@ export class CreateFieldVisitDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(1_500_000)
+  @MaxLength(5_000_000)
   selfieDataUrl?: string;
 
   @IsOptional()
