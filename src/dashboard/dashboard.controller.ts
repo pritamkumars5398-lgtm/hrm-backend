@@ -1,4 +1,9 @@
-import { BadRequestException, Controller, Get, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  UseGuards,
+} from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
@@ -26,6 +31,10 @@ export class DashboardController {
   @Get()
   get(@CurrentMembership() m: Membership | undefined): Promise<DashboardData> {
     const membership = requireMembership(m);
-    return this.dashboardService.get(membership.organizationId, membership.userId, membership.permissions);
+    return this.dashboardService.get(
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+    );
   }
 }

@@ -1,15 +1,30 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { quarterFor, type PublicPerformanceData, type PublicPerformanceRecord, type PublicReview } from './performance.entity';
+import {
+  quarterFor,
+  type PublicPerformanceData,
+  type PublicPerformanceRecord,
+  type PublicReview,
+} from './performance.entity';
 import type { CreateGoalDto } from './dto/create-goal.dto';
 import type { SubmitReviewDto } from './dto/submit-review.dto';
 import { writeAuditLog } from '../common/audit-log';
 
 /** Mirrors PermissionsGuard's own matching (§ same pattern as Leave's canApprove). */
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('performance.manage') || permissions.includes('performance.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('performance.manage') ||
+    permissions.includes('performance.*')
+  );
 }
 
 @Injectable()
@@ -22,7 +37,9 @@ export class PerformanceService {
   /** See Employees' own note: `deletedAt: null` does not match documents where
    *  the field was never written, so soft-deletes are filtered in code. */
   private async activeEmployees(organizationId: string) {
-    const all = await this.prisma.employee.findMany({ where: { organizationId } });
+    const all = await this.prisma.employee.findMany({
+      where: { organizationId },
+    });
     return all.filter((e) => !e.deletedAt);
   }
 
@@ -54,17 +71,33 @@ export class PerformanceService {
 
     // A cycle with this name may already exist (e.g. re-opened after a restart
     // race) — reuse it rather than violating no real uniqueness constraint.
-    const existing = await this.prisma.appraisalCycle.findFirst({ where: { organizationId, name } });
+    const existing = await this.prisma.appraisalCycle.findFirst({
+      where: { organizationId, name },
+    });
     if (existing) {
-      return this.prisma.appraisalCycle.update({ where: { id: existing.id }, data: { status: 'OPEN', closedAt: null } });
+      return this.prisma.appraisalCycle.update({
+        where: { id: existing.id },
+        data: { status: 'OPEN', closedAt: null },
+      });
     }
 
     return this.prisma.appraisalCycle.create({
-      data: { id: `cyc-${randomUUID().slice(0, 8)}`, organizationId, name, status: 'OPEN', startDate, endDate },
+      data: {
+        id: `cyc-${randomUUID().slice(0, 8)}`,
+        organizationId,
+        name,
+        status: 'OPEN',
+        startDate,
+        endDate,
+      },
     });
   }
 
-  async get(params: { userId: string; organizationId: string; permissions: string[] }): Promise<PublicPerformanceData> {
+  async get(params: {
+    userId: string;
+    organizationId: string;
+    permissions: string[];
+  }): Promise<PublicPerformanceData> {
     const { userId, organizationId, permissions } = params;
     const manage = canManage(permissions);
     const cycle = await this.currentCycle(organizationId);
@@ -79,7 +112,9 @@ export class PerformanceService {
       scope = 'company';
       visible = allEmployees;
     } else {
-      const reports = me ? allEmployees.filter((e) => e.managerId === me.id) : [];
+      const reports = me
+        ? allEmployees.filter((e) => e.managerId === me.id)
+        : [];
       if (reports.length > 0) {
         scope = 'team';
         visible = reports;
@@ -90,20 +125,37 @@ export class PerformanceService {
     }
 
     if (visible.length === 0) {
-      return { scope, cycle: cycle.name, records: [], summary: { reviewed: 0, pending: 0, avgRating: 0, avgGoalProgress: 0 }, distribution: [1, 2, 3, 4, 5].map((rating) => ({ rating, count: 0 })) };
+      return {
+        scope,
+        cycle: cycle.name,
+        records: [],
+        summary: { reviewed: 0, pending: 0, avgRating: 0, avgGoalProgress: 0 },
+        distribution: [1, 2, 3, 4, 5].map((rating) => ({ rating, count: 0 })),
+      };
     }
 
     const visibleIds = visible.map((e) => e.id);
     const [goals, allReviews, cycles] = await Promise.all([
-      this.prisma.goal.findMany({ where: { organizationId, employeeId: { in: visibleIds }, cycleId: cycle.id } }),
-      this.prisma.review.findMany({ where: { organizationId, employeeId: { in: visibleIds } } }),
+      this.prisma.goal.findMany({
+        where: {
+          organizationId,
+          employeeId: { in: visibleIds },
+          cycleId: cycle.id,
+        },
+      }),
+      this.prisma.review.findMany({
+        where: { organizationId, employeeId: { in: visibleIds } },
+      }),
       this.prisma.appraisalCycle.findMany({ where: { organizationId } }),
     ]);
 
     const cycleById = new Map(cycles.map((c) => [c.id, c]));
     const reviewerIds = [...new Set(allReviews.map((r) => r.reviewerUserId))];
     const reviewers = reviewerIds.length
-      ? await this.prisma.user.findMany({ where: { id: { in: reviewerIds } }, select: { id: true, name: true } })
+      ? await this.prisma.user.findMany({
+          where: { id: { in: reviewerIds } },
+          select: { id: true, name: true },
+        })
       : [];
     const reviewerNameById = new Map(reviewers.map((r) => [r.id, r.name]));
 
@@ -112,7 +164,12 @@ export class PerformanceService {
     const records: PublicPerformanceRecord[] = visible.map((employee) => {
       const employeeGoals = goals
         .filter((g) => g.employeeId === employee.id)
-        .map((g) => ({ id: g.id, title: g.title, progress: g.progress, dueOn: g.dueOn }));
+        .map((g) => ({
+          id: g.id,
+          title: g.title,
+          progress: g.progress,
+          dueOn: g.dueOn,
+        }));
 
       const employeeReviews = allReviews
         .filter((r) => r.employeeId === employee.id)
@@ -127,19 +184,25 @@ export class PerformanceService {
         reviewedOn: r.createdAt.toISOString().slice(0, 10),
       }));
 
-      const currentReview = employeeReviews.find((r) => r.cycleId === cycle.id) ?? null;
-      const previousReview = employeeReviews.find((r) => r.cycleId !== cycle.id) ?? null;
+      const currentReview =
+        employeeReviews.find((r) => r.cycleId === cycle.id) ?? null;
+      const previousReview =
+        employeeReviews.find((r) => r.cycleId !== cycle.id) ?? null;
 
       // Reviewing yourself is never allowed — mirrors Leave's own-request rule.
       const isSelf = me !== null && employee.id === me.id;
-      const canReview = !isSelf && (manage || (me !== null && employee.managerId === me.id));
+      const canReview =
+        !isSelf && (manage || (me !== null && employee.managerId === me.id));
 
       return {
         id: `perf-${employee.id}`,
         organizationId,
         employeeId: employee.id,
         employeeName: `${employee.firstName} ${employee.lastName}`.trim(),
-        avatarInitials: ((employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')).toUpperCase() || '?',
+        avatarInitials:
+          (
+            (employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')
+          ).toUpperCase() || '?',
         department: employee.department,
         designation: employee.jobTitle,
         managerName: managerNameById.get(employee.id) ?? null,
@@ -157,15 +220,30 @@ export class PerformanceService {
     return {
       scope,
       cycle: cycle.name,
-      records: [...records].sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
+      records: [...records].sort((a, b) =>
+        a.employeeName.localeCompare(b.employeeName),
+      ),
       summary: {
         reviewed: rated.length,
         pending: records.length - rated.length,
-        avgRating: rated.length === 0 ? 0 : Math.round((rated.reduce((s, r) => s + r.rating!, 0) / rated.length) * 10) / 10,
+        avgRating:
+          rated.length === 0
+            ? 0
+            : Math.round(
+                (rated.reduce((s, r) => s + r.rating!, 0) / rated.length) * 10,
+              ) / 10,
         avgGoalProgress:
-          allGoalsFlat.length === 0 ? 0 : Math.round(allGoalsFlat.reduce((s, g) => s + g.progress, 0) / allGoalsFlat.length),
+          allGoalsFlat.length === 0
+            ? 0
+            : Math.round(
+                allGoalsFlat.reduce((s, g) => s + g.progress, 0) /
+                  allGoalsFlat.length,
+              ),
       },
-      distribution: [1, 2, 3, 4, 5].map((rating) => ({ rating, count: rated.filter((r) => r.rating === rating).length })),
+      distribution: [1, 2, 3, 4, 5].map((rating) => ({
+        rating,
+        count: rated.filter((r) => r.rating === rating).length,
+      })),
     };
   }
 
@@ -176,8 +254,14 @@ export class PerformanceService {
     employeeId: string,
     dto: SubmitReviewDto,
   ): Promise<void> {
-    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
-    if (!employee || employee.organizationId !== organizationId || employee.deletedAt) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (
+      !employee ||
+      employee.organizationId !== organizationId ||
+      employee.deletedAt
+    ) {
       throw new NotFoundException('That person no longer exists.');
     }
 
@@ -188,7 +272,9 @@ export class PerformanceService {
 
     const manage = canManage(permissions);
     if (!manage && (!me || employee.managerId !== me.id)) {
-      throw new ForbiddenException('You do not have permission to review this person.');
+      throw new ForbiddenException(
+        'You do not have permission to review this person.',
+      );
     }
 
     const cycle = await this.currentCycle(organizationId);
@@ -197,7 +283,9 @@ export class PerformanceService {
       where: { employeeId_cycleId: { employeeId, cycleId: cycle.id } },
     });
     if (existing) {
-      throw new ConflictException('This person has already been reviewed for this cycle.');
+      throw new ConflictException(
+        'This person has already been reviewed for this cycle.',
+      );
     }
 
     const review = await this.prisma.review.create({
@@ -239,15 +327,23 @@ export class PerformanceService {
     employeeId: string,
     dto: CreateGoalDto,
   ): Promise<void> {
-    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
-    if (!employee || employee.organizationId !== organizationId || employee.deletedAt) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (
+      !employee ||
+      employee.organizationId !== organizationId ||
+      employee.deletedAt
+    ) {
       throw new NotFoundException('That person no longer exists.');
     }
 
     const me = await this.myEmployee(userId, organizationId);
     const manage = canManage(permissions);
     if (!manage && (!me || employee.managerId !== me.id)) {
-      throw new ForbiddenException('You do not have permission to set goals for this person.');
+      throw new ForbiddenException(
+        'You do not have permission to set goals for this person.',
+      );
     }
 
     const cycle = await this.currentCycle(organizationId);
@@ -296,9 +392,13 @@ export class PerformanceService {
       throw new NotFoundException('That goal no longer exists.');
     }
 
-    const employee = await this.prisma.employee.findUnique({ where: { id: goal.employeeId } });
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: goal.employeeId },
+    });
     if (!employee) {
-      throw new NotFoundException('The employee this goal belongs to no longer exists.');
+      throw new NotFoundException(
+        'The employee this goal belongs to no longer exists.',
+      );
     }
 
     const me = await this.myEmployee(userId, organizationId);
@@ -307,7 +407,9 @@ export class PerformanceService {
     // self-tracked progress bar, not an appraisal rating.
     const isOwnGoal = me !== null && goal.employeeId === me.id;
     if (!manage && !isOwnGoal && (!me || employee.managerId !== me.id)) {
-      throw new ForbiddenException('You do not have permission to update this goal.');
+      throw new ForbiddenException(
+        'You do not have permission to update this goal.',
+      );
     }
 
     if (progress < 0 || progress > 100) {
@@ -317,12 +419,19 @@ export class PerformanceService {
     // Reviews are naturally locked once a cycle closes (create-only, always
     // against the current open cycle) — goals need the same check explicitly,
     // since this is a standalone update-by-id with no cycle in the URL.
-    const cycle = await this.prisma.appraisalCycle.findUnique({ where: { id: goal.cycleId } });
+    const cycle = await this.prisma.appraisalCycle.findUnique({
+      where: { id: goal.cycleId },
+    });
     if (cycle && cycle.status !== 'OPEN') {
-      throw new BadRequestException('This appraisal cycle has closed — its goals can no longer be edited.');
+      throw new BadRequestException(
+        'This appraisal cycle has closed — its goals can no longer be edited.',
+      );
     }
 
-    await this.prisma.goal.update({ where: { id: goalId }, data: { progress } });
+    await this.prisma.goal.update({
+      where: { id: goalId },
+      data: { progress },
+    });
 
     await writeAuditLog(this.prisma, {
       organizationId,
@@ -338,7 +447,10 @@ export class PerformanceService {
     // progress — a manager/owner editing it is something they just did
     // themselves, not news to report back to them.
     if (isOwnGoal) {
-      const managerIds = await this.performanceManagerUserIds(organizationId, userId);
+      const managerIds = await this.performanceManagerUserIds(
+        organizationId,
+        userId,
+      );
       if (managerIds.length) {
         await this.notifications.createForMany(managerIds, {
           organizationId,
@@ -352,8 +464,13 @@ export class PerformanceService {
   }
 
   /** Every member (other than the employee themselves) whose permissions grant performance.manage. */
-  private async performanceManagerUserIds(organizationId: string, excludeUserId: string): Promise<string[]> {
-    const memberships = await this.prisma.membership.findMany({ where: { organizationId } });
+  private async performanceManagerUserIds(
+    organizationId: string,
+    excludeUserId: string,
+  ): Promise<string[]> {
+    const memberships = await this.prisma.membership.findMany({
+      where: { organizationId },
+    });
     return memberships
       .filter((m) => m.userId !== excludeUserId && canManage(m.permissions))
       .map((m) => m.userId);

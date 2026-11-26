@@ -35,7 +35,11 @@ describe('Team Members / Invites (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -54,7 +58,10 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email: `new+${Date.now()}@x.com`, permissions: ['attendance.view'] })
+        .send({
+          email: `new+${Date.now()}@x.com`,
+          permissions: ['attendance.view'],
+        })
         .expect(201);
 
       // Temp-password is the credential now, not a token link (Phase 3 §0.2) —
@@ -72,7 +79,10 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email: `hrinv+${Date.now()}@x.com`, permissions: ['attendance.view'] })
+        .send({
+          email: `hrinv+${Date.now()}@x.com`,
+          permissions: ['attendance.view'],
+        })
         .expect(201);
     });
 
@@ -81,16 +91,27 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', managerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email: `nope+${Date.now()}@x.com`, permissions: ['team.invite'] })
+        .send({
+          email: `nope+${Date.now()}@x.com`,
+          permissions: ['team.invite'],
+        })
         .expect(403);
     });
 
     it('forbids a Manager from listing invites', async () => {
-      await request(server()).get('/invites').set('Cookie', managerCookie).set('X-Workspace-Id', 'org-alderway').expect(403);
+      await request(server())
+        .get('/invites')
+        .set('Cookie', managerCookie)
+        .set('X-Workspace-Id', 'org-alderway')
+        .expect(403);
     });
 
     it('rejects an invite while signed out', async () => {
-      await request(server()).post('/invites').set('X-Workspace-Id', 'org-alderway').send({ email: 'x@x.com', permissions: ['team.invite'] }).expect(401);
+      await request(server())
+        .post('/invites')
+        .set('X-Workspace-Id', 'org-alderway')
+        .send({ email: 'x@x.com', permissions: ['team.invite'] })
+        .expect(401);
     });
 
     it('refuses to invite someone with full owner wildcard', async () => {
@@ -157,9 +178,13 @@ describe('Team Members / Invites (e2e)', () => {
         .expect(200);
 
       expect(login.body.requiresPasswordReset).toBe(true);
-      expect(login.body.memberships.some((m: { organizationId: string; permissions: string[] }) =>
-        m.organizationId === 'org-alderway' && m.permissions.includes('team.invite'),
-      )).toBe(true);
+      expect(
+        login.body.memberships.some(
+          (m: { organizationId: string; permissions: string[] }) =>
+            m.organizationId === 'org-alderway' &&
+            m.permissions.includes('team.invite'),
+        ),
+      ).toBe(true);
     });
 
     it('revoke marks the invite REVOKED and it stays that way', async () => {
@@ -167,7 +192,10 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email: `revoked+${Date.now()}@x.com`, permissions: ['team.invite'] })
+        .send({
+          email: `revoked+${Date.now()}@x.com`,
+          permissions: ['team.invite'],
+        })
         .expect(201);
 
       const revoked = await request(server())
@@ -191,7 +219,10 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email: `resend+${Date.now()}@x.com`, permissions: ['team.invite'] })
+        .send({
+          email: `resend+${Date.now()}@x.com`,
+          permissions: ['team.invite'],
+        })
         .expect(201);
 
       await request(server())
@@ -223,7 +254,11 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ email, permissions: ['attendance.view'], source: 'team-members' })
+        .send({
+          email,
+          permissions: ['attendance.view'],
+          source: 'team-members',
+        })
         .expect(201);
 
       const employees = await request(server())
@@ -232,7 +267,9 @@ describe('Team Members / Invites (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      expect(employees.body.some((e: { email: string }) => e.email === email)).toBe(false);
+      expect(
+        employees.body.some((e: { email: string }) => e.email === email),
+      ).toBe(false);
     });
 
     it('an employee-management invite creates an Employee record', async () => {
@@ -259,26 +296,40 @@ describe('Team Members / Invites (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      expect(employees.body.some((e: { email: string }) => e.email === email)).toBe(true);
+      expect(
+        employees.body.some((e: { email: string }) => e.email === email),
+      ).toBe(true);
     });
   });
 
   describe('members', () => {
     it('lists only members of the caller’s own company', async () => {
-      const res = await request(server()).get('/members').set('Cookie', ownerCookie).set('X-Workspace-Id', 'org-alderway').expect(200);
+      const res = await request(server())
+        .get('/members')
+        .set('Cookie', ownerCookie)
+        .set('X-Workspace-Id', 'org-alderway')
+        .expect(200);
 
       expect(res.body.length).toBeGreaterThanOrEqual(3);
       expect(
-        res.body.every((m: { memberships: any[] }) => m.memberships[0].organizationId === 'org-alderway'),
+        res.body.every(
+          (m: { memberships: any[] }) =>
+            m.memberships[0].organizationId === 'org-alderway',
+        ),
       ).toBe(true);
-      expect(res.body.every((m: { passwordHash?: string }) => m.passwordHash === undefined)).toBe(
-        true,
-      );
+      expect(
+        res.body.every(
+          (m: { passwordHash?: string }) => m.passwordHash === undefined,
+        ),
+      ).toBe(true);
       // Regression guard: `memberships[0]` used to be the raw user record
       // (`u as any`), which leaked `passwordHash` one level deeper than the
       // top-level check above catches. It must be a clean Membership shape.
       expect(
-        res.body.every((m: { memberships: Array<{ passwordHash?: string }> }) => m.memberships[0].passwordHash === undefined),
+        res.body.every(
+          (m: { memberships: Array<{ passwordHash?: string }> }) =>
+            m.memberships[0].passwordHash === undefined,
+        ),
       ).toBe(true);
     });
 
@@ -294,7 +345,11 @@ describe('Team Members / Invites (e2e)', () => {
     // The separate `role === 'OWNER'` guard is defence-in-depth for the day an
     // org can have more than one admin.
     it('forbids removing yourself', async () => {
-      await request(server()).delete('/members/usr-2').set('Cookie', ownerCookie).set('X-Workspace-Id', 'org-alderway').expect(400);
+      await request(server())
+        .delete('/members/usr-2')
+        .set('Cookie', ownerCookie)
+        .set('X-Workspace-Id', 'org-alderway')
+        .expect(400);
     });
 
     it('404s removing a user from another company', async () => {
@@ -332,7 +387,11 @@ describe('Team Members / Invites (e2e)', () => {
       const org2 = await request(server())
         .post('/organizations')
         .set('Cookie', ownerCookie)
-        .send({ name: `Second Co ${Date.now()}`, address: '1 Test Street', industry: 'Software & Technology' })
+        .send({
+          name: `Second Co ${Date.now()}`,
+          address: '1 Test Street',
+          industry: 'Software & Technology',
+        })
         .expect(201);
       const org2Id = org2.body.organization.id;
 
@@ -340,7 +399,11 @@ describe('Team Members / Invites (e2e)', () => {
         .post('/invites')
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', org2Id)
-        .send({ email, permissions: ['attendance.view'], source: 'team-members' })
+        .send({
+          email,
+          permissions: ['attendance.view'],
+          source: 'team-members',
+        })
         .expect(201);
 
       // Find their user id via org-alderway's member list.
@@ -349,7 +412,9 @@ describe('Team Members / Invites (e2e)', () => {
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      const targetUserId = members.body.find((m: { email: string }) => m.email === email).id;
+      const targetUserId = members.body.find(
+        (m: { email: string }) => m.email === email,
+      ).id;
 
       // Remove them from org-alderway only.
       await request(server())
@@ -364,7 +429,9 @@ describe('Team Members / Invites (e2e)', () => {
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      expect(afterOrg1.body.some((m: { email: string }) => m.email === email)).toBe(false);
+      expect(
+        afterOrg1.body.some((m: { email: string }) => m.email === email),
+      ).toBe(false);
 
       // ...and their Employee HR record for org-alderway is retired too.
       const employeesAfter = await request(server())
@@ -372,7 +439,9 @@ describe('Team Members / Invites (e2e)', () => {
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      expect(employeesAfter.body.some((e: { email: string }) => e.email === email)).toBe(false);
+      expect(
+        employeesAfter.body.some((e: { email: string }) => e.email === email),
+      ).toBe(false);
 
       // The account itself still exists: their real temp password from the
       // FIRST invite still logs them in (proves the User row was not deleted —
@@ -386,7 +455,9 @@ describe('Team Members / Invites (e2e)', () => {
 
       // And their memberships now show only the second company — org-alderway's
       // Membership is gone, org2's is not.
-      const orgIds = login.body.memberships.map((m: { organizationId: string }) => m.organizationId);
+      const orgIds = login.body.memberships.map(
+        (m: { organizationId: string }) => m.organizationId,
+      );
       expect(orgIds).toContain(org2Id);
       expect(orgIds).not.toContain('org-alderway');
     });
@@ -431,7 +502,10 @@ describe('Team Members / Invites (e2e)', () => {
       await request(server())
         .post('/auth/change-password')
         .set('Cookie', userCookie)
-        .send({ currentPassword: 'totally-wrong', newPassword: 'brand-new-pass-1' })
+        .send({
+          currentPassword: 'totally-wrong',
+          newPassword: 'brand-new-pass-1',
+        })
         .expect(401);
 
       const stillFlagged = await request(server())
@@ -444,7 +518,10 @@ describe('Team Members / Invites (e2e)', () => {
       await request(server())
         .post('/auth/change-password')
         .set('Cookie', userCookie)
-        .send({ currentPassword: tempPassword, newPassword: 'brand-new-pass-1' })
+        .send({
+          currentPassword: tempPassword,
+          newPassword: 'brand-new-pass-1',
+        })
         .expect(200);
 
       const afterReset = await request(server())

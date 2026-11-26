@@ -1,12 +1,25 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { writeAuditLog } from '../common/audit-log';
-import type { CreateTravelRequestDto, UpdateTravelBookingDto, CancelTravelDto } from './dto/travel.dto';
+import type {
+  CreateTravelRequestDto,
+  UpdateTravelBookingDto,
+  CancelTravelDto,
+} from './dto/travel.dto';
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('travel.manage') || permissions.includes('reports.view');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('travel.manage') ||
+    permissions.includes('reports.view')
+  );
 }
 
 @Injectable()
@@ -26,7 +39,11 @@ export class TravelService {
     return employee;
   }
 
-  async createTravel(organizationId: string, userId: string, dto: CreateTravelRequestDto) {
+  async createTravel(
+    organizationId: string,
+    userId: string,
+    dto: CreateTravelRequestDto,
+  ) {
     const employee = await this.getEmployee(userId, organizationId);
 
     const travel = await this.prisma.travelRequest.create({
@@ -62,10 +79,17 @@ export class TravelService {
       resource: 'TravelRequest',
       resourceId: travel.id,
       result: 'ALLOW',
-      details: { destination: dto.destination, startDate: dto.startDate, endDate: dto.endDate },
+      details: {
+        destination: dto.destination,
+        startDate: dto.startDate,
+        endDate: dto.endDate,
+      },
     });
 
-    return { ...travel, employeeName: `${employee.firstName} ${employee.lastName}` };
+    return {
+      ...travel,
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+    };
   }
 
   async listTravel(organizationId: string, userId: string) {
@@ -76,21 +100,36 @@ export class TravelService {
       orderBy: { createdAt: 'desc' },
     });
 
-    return requests.map((t) => ({ ...t, employeeName: `${employee.firstName} ${employee.lastName}` }));
+    return requests.map((t) => ({
+      ...t,
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+    }));
   }
 
-  async updateBooking(id: string, organizationId: string, userId: string, permissions: string[], dto: UpdateTravelBookingDto) {
+  async updateBooking(
+    id: string,
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+    dto: UpdateTravelBookingDto,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('Only travel managers can update booking details.');
+      throw new ForbiddenException(
+        'Only travel managers can update booking details.',
+      );
     }
 
-    const travel = await this.prisma.travelRequest.findUnique({ where: { id } });
+    const travel = await this.prisma.travelRequest.findUnique({
+      where: { id },
+    });
     if (!travel || travel.organizationId !== organizationId) {
       throw new NotFoundException('Travel request not found.');
     }
 
     if (travel.status !== 'APPROVED') {
-      throw new BadRequestException('Travel request must be APPROVED before booking flights/hotels.');
+      throw new BadRequestException(
+        'Travel request must be APPROVED before booking flights/hotels.',
+      );
     }
 
     const updated = await this.prisma.travelRequest.update({
@@ -109,7 +148,9 @@ export class TravelService {
     });
 
     // Notify employee of confirmed booking
-    const emp = await this.prisma.employee.findUnique({ where: { id: travel.employeeId } });
+    const emp = await this.prisma.employee.findUnique({
+      where: { id: travel.employeeId },
+    });
     if (emp?.userId) {
       await this.prisma.notification.create({
         data: {
@@ -128,24 +169,38 @@ export class TravelService {
     return updated;
   }
 
-  async cancelTravel(id: string, organizationId: string, userId: string, dto: CancelTravelDto) {
-    const travel = await this.prisma.travelRequest.findUnique({ where: { id } });
+  async cancelTravel(
+    id: string,
+    organizationId: string,
+    userId: string,
+    dto: CancelTravelDto,
+  ) {
+    const travel = await this.prisma.travelRequest.findUnique({
+      where: { id },
+    });
     if (!travel || travel.organizationId !== organizationId) {
       throw new NotFoundException('Travel request not found.');
     }
 
     const employee = await this.getEmployee(userId, organizationId);
     if (travel.employeeId !== employee.id) {
-      throw new ForbiddenException('You can only cancel your own travel requests.');
+      throw new ForbiddenException(
+        'You can only cancel your own travel requests.',
+      );
     }
 
     if (travel.status === 'CANCELLED' || travel.status === 'REJECTED') {
-      throw new BadRequestException('Travel request is already cancelled or rejected.');
+      throw new BadRequestException(
+        'Travel request is already cancelled or rejected.',
+      );
     }
 
     const updated = await this.prisma.travelRequest.update({
       where: { id },
-      data: { status: 'CANCELLED', cancellationReason: dto.cancellationReason.trim() },
+      data: {
+        status: 'CANCELLED',
+        cancellationReason: dto.cancellationReason.trim(),
+      },
     });
 
     await writeAuditLog(this.prisma, {
@@ -163,7 +218,9 @@ export class TravelService {
 
   async listAll(organizationId: string, permissions: string[]) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to view all travel requests.');
+      throw new ForbiddenException(
+        'You do not have permission to view all travel requests.',
+      );
     }
 
     const requests = await this.prisma.travelRequest.findMany({
@@ -171,12 +228,19 @@ export class TravelService {
       orderBy: { createdAt: 'desc' },
     });
 
-    const allEmployees = await this.prisma.employee.findMany({ where: { organizationId } });
+    const allEmployees = await this.prisma.employee.findMany({
+      where: { organizationId },
+    });
     const employees = allEmployees.filter((e) => !e.deletedAt);
 
     return requests.map((t) => {
       const emp = employees.find((e) => e.id === t.employeeId);
-      return { ...t, employeeName: emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown Employee' };
+      return {
+        ...t,
+        employeeName: emp
+          ? `${emp.firstName} ${emp.lastName}`
+          : 'Unknown Employee',
+      };
     });
   }
 }

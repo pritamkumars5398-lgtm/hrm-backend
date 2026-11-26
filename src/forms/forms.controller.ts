@@ -1,4 +1,13 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { FormsService } from './forms.service';
 import { CreateFormDto, SubmitResponseDto } from './dto/forms.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -24,13 +33,20 @@ export class FormsController {
     @Body() dto: CreateFormDto,
   ) {
     const membership = requireMembership(m);
-    return this.formsService.createForm(membership.organizationId, membership.permissions, dto);
+    return this.formsService.createForm(
+      membership.organizationId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Get()
   async listForms(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.formsService.listForms(membership.organizationId, membership.permissions);
+    return this.formsService.listForms(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Delete(':id')
@@ -39,7 +55,11 @@ export class FormsController {
     @Param('id') id: string,
   ) {
     const membership = requireMembership(m);
-    return this.formsService.deleteForm(id, membership.organizationId, membership.permissions);
+    return this.formsService.deleteForm(
+      id,
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Post(':id/responses')
@@ -58,7 +78,11 @@ export class FormsController {
     @Param('id') id: string,
   ) {
     const membership = requireMembership(m);
-    return this.formsService.listResponses(id, membership.organizationId, membership.permissions);
+    return this.formsService.listResponses(
+      id,
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Post(':id/assign')
@@ -68,6 +92,11 @@ export class FormsController {
     @Body() dto: { employeeId: string },
   ) {
     const membership = requireMembership(m);
-    return this.formsService.assignForm(id, membership.organizationId, membership.permissions, dto.employeeId);
+    return this.formsService.assignForm(
+      id,
+      membership.organizationId,
+      membership.permissions,
+      dto.employeeId,
+    );
   }
 }

@@ -1,8 +1,24 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 
 const CATEGORIES = ['Appraisal', 'Survey', 'Feedback', 'Onboarding'] as const;
-const FIELD_TYPES = ['TEXT', 'TEXTAREA', 'RATING', 'SELECT', 'FILE', 'DATE', 'TOGGLE'] as const;
+const FIELD_TYPES = [
+  'TEXT',
+  'TEXTAREA',
+  'RATING',
+  'SELECT',
+  'FILE',
+  'DATE',
+  'TOGGLE',
+] as const;
 
 export class FormFieldDto {
   @IsString()

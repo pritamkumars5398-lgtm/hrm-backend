@@ -24,9 +24,16 @@ import { toPublicInvite, type PublicInvite } from './invite.entity';
 import { UsersService } from '../users/users.service';
 import { EmployeesService } from '../employees/employees.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
-import { toPublicUser, type PublicUser, type Membership } from '../users/user.entity';
+import {
+  toPublicUser,
+  type PublicUser,
+  type Membership,
+} from '../users/user.entity';
 import { uploadEmployeePhoto } from '../common/cloudinary-upload';
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
@@ -45,8 +52,12 @@ export class InvitesController {
   @Get('members')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission('team.view')
-  async members(@CurrentMembership() membership: Membership): Promise<PublicUser[]> {
-    const users = await this.usersService.findAllByOrganization(membership.organizationId);
+  async members(
+    @CurrentMembership() membership: Membership,
+  ): Promise<PublicUser[]> {
+    const users = await this.usersService.findAllByOrganization(
+      membership.organizationId,
+    );
     // Build a real Membership-shaped object for each — NOT `u as any`. That cast
     // reused the raw user record (passwordHash included) as the membership
     // entry: `toPublicUser` only strips the hash from the top level, so it was
@@ -82,16 +93,20 @@ export class InvitesController {
     // For now we will just delete the user.
     const target = await this.usersService.findById(id);
     if (!target) throw new NotFoundException('Member not found.');
-    
+
     const targetMemberships = await this.usersService.getMemberships(id);
-    const targetMem = targetMemberships.find(m => m.organizationId === organizationId);
-    
+    const targetMem = targetMemberships.find(
+      (m) => m.organizationId === organizationId,
+    );
+
     if (!targetMem) {
       throw new NotFoundException('Member not found in this company.');
     }
 
     if (targetMem.permissions.includes('*')) {
-      throw new ForbiddenException('You cannot remove a member with full owner permissions.');
+      throw new ForbiddenException(
+        'You cannot remove a member with full owner permissions.',
+      );
     }
 
     // Multi-org: remove access to THIS company only, never the account itself —
@@ -99,7 +114,11 @@ export class InvitesController {
     // Employee HR record for this org (if any) is soft-deactivated alongside it,
     // so a removed member can't still show up as active in the directory (§1.3).
     await this.usersService.removeMembership(id, organizationId);
-    await this.employeesService.deactivateForUser(id, organizationId, membership.userId);
+    await this.employeesService.deactivateForUser(
+      id,
+      organizationId,
+      membership.userId,
+    );
     return { ok: true };
   }
 
@@ -126,17 +145,24 @@ export class InvitesController {
     }
 
     const targetMemberships = await this.usersService.getMemberships(id);
-    const targetMem = targetMemberships.find((m) => m.organizationId === organizationId);
+    const targetMem = targetMemberships.find(
+      (m) => m.organizationId === organizationId,
+    );
 
     if (!targetMem) {
       throw new NotFoundException('Member not found in this company.');
     }
 
     if (targetMem.permissions.includes('*')) {
-      throw new ForbiddenException('You cannot edit the permissions of a member with full owner access.');
+      throw new ForbiddenException(
+        'You cannot edit the permissions of a member with full owner access.',
+      );
     }
 
-    await this.usersService.updateMembershipPermissions(targetMem.id, dto.permissions);
+    await this.usersService.updateMembershipPermissions(
+      targetMem.id,
+      dto.permissions,
+    );
     return { ok: true };
   }
 
@@ -161,7 +187,9 @@ export class InvitesController {
       },
     }),
   )
-  async uploadPhoto(@UploadedFile() file?: Express.Multer.File): Promise<{ url: string }> {
+  async uploadPhoto(
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<{ url: string }> {
     if (!file) {
       throw new BadRequestException('Choose an image file under 5MB.');
     }
@@ -172,8 +200,12 @@ export class InvitesController {
   @Get('invites')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequirePermission('team.view')
-  async list(@CurrentMembership() membership: Membership): Promise<PublicInvite[]> {
-    const invites = await this.invitesService.listByOrganization(membership.organizationId);
+  async list(
+    @CurrentMembership() membership: Membership,
+  ): Promise<PublicInvite[]> {
+    const invites = await this.invitesService.listByOrganization(
+      membership.organizationId,
+    );
     return invites.map(toPublicInvite);
   }
 
@@ -188,7 +220,11 @@ export class InvitesController {
   async create(
     @CurrentMembership() membership: Membership,
     @Body() dto: CreateInviteDto,
-  ): Promise<{ invite: PublicInvite; inviteLink: string; tempPassword: string | null }> {
+  ): Promise<{
+    invite: PublicInvite;
+    inviteLink: string;
+    tempPassword: string | null;
+  }> {
     const { invite, tempPassword } = await this.invitesService.create({
       organizationId: membership.organizationId,
       email: dto.email,
@@ -226,9 +262,13 @@ export class InvitesController {
     @CurrentMembership() membership: Membership,
     @Param('id') id: string,
   ): Promise<{ invite: PublicInvite; inviteLink: string }> {
-    const invite = await this.invitesService.resend(id, membership.organizationId, membership.userId);
+    const invite = await this.invitesService.resend(
+      id,
+      membership.organizationId,
+      membership.userId,
+    );
 
-    // If we wanted to reissue a temp password on resend, we'd do it here. 
+    // If we wanted to reissue a temp password on resend, we'd do it here.
     // But typically Forgot Password is the right flow for existing users.
     return {
       invite: toPublicInvite(invite),
@@ -244,11 +284,19 @@ export class InvitesController {
     @CurrentMembership() membership: Membership,
     @Param('id') id: string,
   ): Promise<PublicInvite> {
-    return toPublicInvite(await this.invitesService.revoke(id, membership.organizationId, membership.userId));
+    return toPublicInvite(
+      await this.invitesService.revoke(
+        id,
+        membership.organizationId,
+        membership.userId,
+      ),
+    );
   }
 
   private linkFor(token: string): string {
-    const origin = (this.configService.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173')
+    const origin = (
+      this.configService.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173'
+    )
       .split(',')[0]
       .trim();
 

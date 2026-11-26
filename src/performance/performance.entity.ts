@@ -46,7 +46,11 @@ export type PublicPerformanceData = {
 };
 
 /** Quarter name for a given date — "Q3 2026". Also drives cycle boundaries. */
-export function quarterFor(date: Date): { name: string; startDate: string; endDate: string } {
+export function quarterFor(date: Date): {
+  name: string;
+  startDate: string;
+  endDate: string;
+} {
   const year = date.getUTCFullYear();
   const quarter = Math.floor(date.getUTCMonth() / 3) + 1;
   const startMonth = (quarter - 1) * 3;

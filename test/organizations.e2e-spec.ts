@@ -22,7 +22,10 @@ describe('Organizations / Settings Management (e2e)', () => {
   const server = () => app.getHttpServer();
 
   const signIn = async (email: string, password = 'demo1234') => {
-    const res = await request(server()).post('/auth/login').send({ email, password }).expect(200);
+    const res = await request(server())
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(200);
     return authCookie(res);
   };
 
@@ -31,7 +34,11 @@ describe('Organizations / Settings Management (e2e)', () => {
     const res = await request(server())
       .post('/organizations')
       .set('Cookie', cookie)
-      .send({ name, address: '1 Test Street', industry: 'Software & Technology' })
+      .send({
+        name,
+        address: '1 Test Street',
+        industry: 'Software & Technology',
+      })
       .expect(201);
     return res.body.organization.id as string;
   };
@@ -43,7 +50,13 @@ describe('Organizations / Settings Management (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
     await app.init();
 
     ownerCookie = await signIn('owner@demo.com');
@@ -85,7 +98,9 @@ describe('Organizations / Settings Management (e2e)', () => {
         .send({ attendanceWorkingHours: 25 })
         .expect(400);
 
-      expect(res.body.message).toMatch(/Working hours must be between 1 and 24/i);
+      expect(res.body.message).toMatch(
+        /Working hours must be between 1 and 24/i,
+      );
     });
 
     it('rejects invalid half-day threshold exceeding working hours', async () => {
@@ -96,7 +111,9 @@ describe('Organizations / Settings Management (e2e)', () => {
         .send({ attendanceWorkingHours: 8, attendanceHalfDayThreshold: 10 })
         .expect(400);
 
-      expect(res.body.message).toMatch(/Half-day threshold must be greater than 0 and less than total working hours/i);
+      expect(res.body.message).toMatch(
+        /Half-day threshold must be greater than 0 and less than total working hours/i,
+      );
     });
 
     it('rejects invalid late threshold format', async () => {
@@ -113,7 +130,10 @@ describe('Organizations / Settings Management (e2e)', () => {
 
   describe('DELETE /organizations/:id', () => {
     it('rejects a confirmName that does not match the company name', async () => {
-      const orgId = await createCompany(ownerCookie, `Wrong Name Co ${Date.now()}`);
+      const orgId = await createCompany(
+        ownerCookie,
+        `Wrong Name Co ${Date.now()}`,
+      );
 
       await request(server())
         .delete(`/organizations/${orgId}`)
@@ -128,7 +148,7 @@ describe('Organizations / Settings Management (e2e)', () => {
         .expect(200);
     });
 
-    it('forbids anyone who is not the company\'s Owner', async () => {
+    it("forbids anyone who is not the company's Owner", async () => {
       await request(server())
         .delete('/organizations/org-alderway')
         .set('Cookie', managerCookie)

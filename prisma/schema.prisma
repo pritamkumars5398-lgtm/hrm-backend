@@ -133,6 +133,33 @@ model Organization {
   officeLatitude       Float?
   officeLongitude      Float?
   geofenceRadiusMeters Int?     @default(250)
+
+  // Super Admin Platform Fields (Part 1 Foundation)
+  slug                 String?   @unique
+  logo                 String?
+  size                 String?   @default("1-25")
+  country              String?   @default("India")
+  state                String?
+  city                 String?
+  gstNumber            String?
+  website              String?
+  adminName            String?
+  adminEmail           String?
+  adminPhone           String?
+  status               String?   @default("trial") // active | trial | suspended | inactive | deleted
+  plan                 String?   @default("silver") // silver | gold | platinum
+  moduleOverrides      Json?     // custom feature overrides by platform owner
+  optOutEmail          Boolean?  @default(false)
+  optOutWhatsApp       Boolean?  @default(false)
+  lastActiveAt         DateTime?
+  notes                String?
+  tags                 String[]  @default([])
+  deletedAt            DateTime?
+  isDemo               Boolean?  @default(false)
+
+  @@index([status])
+  @@index([plan])
+  @@index([createdAt])
 }
 
 
@@ -356,27 +383,77 @@ model Document {
   @@index([organizationId, employeeId])
 }
 
-// Real, persisted in-app notifications — not the mock decorative bell. A
-// notification always belongs to one user (never broadcast-stored; a
-// "everyone with documents.view" event writes one row per recipient), so
-// read/unread state is naturally per-person.
+// Persisted in-app notifications and announcements.
+// Supports both direct system/user alerts and company-wide or targeted broadcasts.
 model Notification {
   id             String    @id @map("_id")
   organizationId String
-  userId         String
+  companyId      String?
+  userId         String?
   title          String
   body           String
-  // Mirrors ActivityKind on the Dashboard, plus a couple of Notification-only
-  // kinds (e.g. 'company') — just a string, not a Prisma enum, matching every
-  // other status/type field in this schema.
-  kind           String
-  // Where clicking the notification should take you — a relative frontend
-  // path (e.g. "/dashboard/leave"). Null when there's nowhere meaningful to go.
+  kind           String?   @default("ANNOUNCEMENT")
   link           String?
-  read           Boolean   @default(false)
-  createdAt      DateTime  @default(now())
+  read           Boolean?  @default(false)
 
+  type           String?   @default("ANNOUNCEMENT") // ANNOUNCEMENT | HOLIDAY | URGENT | POLICY | SYSTEM
+  priority       String?   @default("NORMAL")       // LOW | NORMAL | HIGH | URGENT
+  icon           String?   // icon/emoji (e.g. 🪔, 📢, 🚨)
+  imageUrl       String?
+  attachmentUrl  String?
+  holidayFrom    String?   // YYYY-MM-DD
+  holidayTo      String?   // YYYY-MM-DD
+  reopenDate     String?   // YYYY-MM-DD
+  requiresAck    Boolean?  @default(false)
+  pinned         Boolean?  @default(false)
+  audienceFilter Json?     // JSON targeting filter: { department?, location?, employeeIds?, all? }
+  status         String?   @default("SENT") // draft | scheduled | sent | failed | expired
+  scheduledAt    DateTime?
+  sentAt         DateTime? @default(now())
+  expiresAt      DateTime?
+  createdBy      String?
+  source         String?   @default("admin") // "admin" | "system"
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime? @updatedAt
+
+  @@index([organizationId, createdAt])
   @@index([organizationId, userId, createdAt])
+}
+
+model NotificationRecipient {
+  id             String    @id @map("_id")
+  notificationId String
+  employeeId     String
+  userId         String?
+  deliveredAt    DateTime?
+  readAt         DateTime?
+  acknowledgedAt DateTime?
+  pushStatus     String?   @default("PENDING") // PENDING | DELIVERED | FAILED | NO_TOKEN
+  error          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime? @updatedAt
+
+  @@index([employeeId, readAt])
+  @@index([userId, readAt])
+  @@index([notificationId])
+}
+
+model NotificationSetting {
+  id                       String    @id @map("_id")
+  organizationId           String    @unique
+  clockInSuccess           Boolean   @default(true)
+  clockOutSuccess          Boolean   @default(true)
+  missedClockInReminder    Boolean   @default(true)
+  forgotClockOutReminder   Boolean   @default(true)
+  lateArrivalAlert         Boolean   @default(true)
+  leaveAppliedAlert        Boolean   @default(true)
+  leaveStatusAlert         Boolean   @default(true)
+  payslipGeneratedAlert    Boolean   @default(true)
+  timesheetReminder        Boolean   @default(true)
+  birthdayAnniversaryAlert Boolean   @default(true)
+  templates                Json?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime? @updatedAt
 }
 
 model LeaveRequest {
@@ -772,6 +849,299 @@ model CourseAssignment {
   @@unique([employeeId, courseId])
   @@index([organizationId, employeeId])
 }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SUPER ADMIN & SAAS PLATFORM MODELS (Part 1 Foundation)
+// ══════════════════════════════════════════════════════════════════════════════
+
+model Plan {
+  id             String   @id @map("_id")
+  key            String   @unique // silver | gold | platinum
+  name           String
+  monthlyPrice   Int      // In Rupees (e.g. 4999)
+  yearlyPrice    Int      // In Rupees (e.g. 49990)
+  employeeLimit  Int      // e.g. 25, 100, 500
+  adminSeatLimit Int      // e.g. 2, 5, -1 (unlimited)
+  storageGB      Int      // e.g. 5, 25, 100
+  features       Json     // map of featureKey -> boolean | string
+  supportLevel   String   // e.g. "Email 48h", "Email + chat 24h", "Priority 4h + dedicated manager"
+  trialDays      Int      @default(14)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([sortOrder])
+}
+
+model Subscription {
+  id           String    @id @map("_id")
+  companyId    String    // organizationId
+  planKey      String    // silver | gold | platinum
+  billingCycle String    @default("monthly") // monthly | yearly
+  startDate    DateTime  @default(now())
+  endDate      DateTime
+  status       String    @default("trialing") // trialing | active | expiring | grace | expired | cancelled
+  autoRenew    Boolean   @default(true)
+  graceDays    Int       @default(7)
+  amount       Int       @default(0)
+  discount     Int       @default(0)
+  history      Json?     // history[] of changes
+  isDemo       Boolean?  @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([planKey])
+  @@index([endDate])
+  @@index([createdAt])
+}
+
+model PlatformInvoice {
+  id             String    @id @map("_id")
+  companyId      String    // organizationId
+  subscriptionId String?
+  invoiceNo      String    @unique
+  subtotal       Int       @default(0) // in Rupees
+  tax            Int       @default(0) // GST 18%
+  cgst           Int?      @default(0) // 9%
+  sgst           Int?      @default(0) // 9%
+  igst           Int?      @default(0) // 18%
+  amount         Int       // Total in Rupees
+  itemsJson      Json?     // [{ description, quantity, unitPrice, amount }]
+  status         String    @default("pending") // paid | pending | failed | refunded
+  dueDate        DateTime?
+  method         String?   // UPI | CARD | BANK_TRANSFER | CASH | RAZORPAY | MANUAL
+  paidAt         DateTime?
+  reference      String?
+  refundedAt     DateTime?
+  refundAmount   Int?
+  refundReason   String?
+  notes          String?
+  isDemo         Boolean?  @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model ReminderRule {
+  id         String   @id @map("_id")
+  name       String
+  channel    String   @default("both") // email | whatsapp | both
+  channels   String[] @default(["email", "whatsapp"])
+  daysBefore Int      // e.g. 15, 7, 3, 1, 0, -1, -3, -7
+  templateId String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([channel])
+}
+
+model MessageTemplate {
+  id                   String   @id @map("_id")
+  name                 String   // expiring_soon | expiry_day | expired | renewal_success | payment_failed | welcome | plan_changed | account_suspended
+  channel              String   // email | whatsapp
+  subject              String?
+  body                 String
+  variables            String[] @default([])
+  whatsappTemplateName String?
+  language             String?  @default("en")
+  variableMapping      Json?
+  approvalStatus       String?  @default("APPROVED") // DRAFT | PENDING | APPROVED
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([channel])
+  @@index([name])
+}
+
+model MessageLog {
+  id               String   @id @map("_id")
+  companyId        String   // organizationId
+  channel          String   // email | whatsapp
+  template         String
+  recipient        String
+  status           String   @default("queued") // queued | sent | delivered | failed
+  providerResponse Json?
+  error            String?
+  retryCount       Int      @default(0)
+  uniqueKey        String   @unique
+  metadata         Json?
+  isDemo           Boolean? @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PlatformSupportTicket {
+  id            String    @id @map("_id")
+  ticketNo      String    @unique // e.g. TKT-0001
+  companyId     String    // organizationId
+  raisedById    String?
+  raisedByName  String?
+  raisedByEmail String?
+  subject       String
+  description   String?
+  category      String    @default("Technical") // Billing | Technical | Account | Feature request | Other
+  priority      String    @default("medium") // low | medium | high | urgent
+  status        String    @default("open")   // open | in_progress | waiting | resolved | closed
+  assigneeId    String?
+  assigneeName  String?
+  slaDue        DateTime?
+  messages      Json      // array of { id, senderId, senderName, isStaff, isInternalNote, text, attachments, createdAt }
+  isDemo        Boolean?  @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model PlatformEnquiry {
+  id             String    @id @map("_id")
+  name           String
+  email          String
+  phone          String?
+  company        String?
+  employeeCount  String?
+  teamSize       String?
+  planInterest   String?
+  message        String?
+  source         String?   @default("website")
+  status         String    @default("new") // new | contacted | demo_scheduled | converted | lost
+  lostReason     String?
+  assignedToId   String?
+  assignedToName String?
+  followUpDate   DateTime?
+  notes          String?
+  timeline       Json?     // [{ action, actor, timestamp, note }]
+  isDemo         Boolean?  @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PlatformSequence {
+  id  String @id @map("_id")
+  seq Int    @default(0)
+}
+
+model PlatformAnnouncement {
+  id               String    @id @map("_id")
+  title            String
+  body             String
+  content          String?
+  audience         String    @default("all") // all | plan | selected
+  targetPlans      String[]  @default([]) // empty for all plans
+  targetCompanyIds String[]  @default([]) // specific company ids
+  delivery         String    @default("banner") // banner | email | both
+  severity         String    @default("info") // info | maintenance | new_feature | warning
+  status           String    @default("draft") // draft | scheduled | live | ended
+  priority         String?   @default("normal") // normal | high | critical
+  startDate        DateTime?
+  endDate          DateTime?
+  publishedAt      DateTime?
+  expiresAt        DateTime?
+  isActive         Boolean   @default(true)
+  emailSent        Boolean   @default(false)
+  createdBy        String?
+  isDemo           Boolean?  @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([status])
+  @@index([isActive])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([createdAt])
+}
+
+model PlatformAuditLog {
+  id        String   @id @map("_id")
+  actor     Json     // { id, name, email, role }
+  action    String   // e.g. "company.suspend", "plan.update", "impersonate"
+  companyId String?
+  ip        String?
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([companyId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model PlatformUser {
+  id                   String    @id @map("_id")
+  email                String    @unique
+  passwordHash         String
+  name                 String
+  role                 String    @default("platform_owner") // platform_owner | support | billing
+  isActive             Boolean   @default(true)
+  failedAttempts       Int       @default(0)
+  lockedUntil          DateTime?
+  resetToken           String?
+  resetTokenExpires    DateTime?
+  twoFactorEnabled     Boolean   @default(false)
+  twoFactorSecret      String?
+  twoFactorBackupCodes String[]  @default([])
+  inviteToken          String?
+  inviteTokenExpires   DateTime?
+  lastLoginAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@index([role])
+  @@index([isActive])
+  @@index([twoFactorEnabled])
+}
+
+model PlatformSetting {
+  id                    String   @id @map("_id") // "platform_settings"
+  platformName          String   @default("Keystone HRM")
+  logoUrl               String?
+  supportEmail          String   @default("support@keystonehrm.com")
+  supportPhone          String?
+  websiteUrl            String   @default("https://hrm-smoky.vercel.app")
+  defaultTrialDays      Int      @default(14)
+  graceDays             Int      @default(7)
+  gstRate               Float    @default(18.0)
+  invoicePrefix         String   @default("INV")
+  companyGst            String?
+  companyAddress        String?
+  emailProvider         String   @default("smtp") // smtp | resend | sendgrid
+  emailApiKey           String?
+  smtpHost              String?
+  smtpPort              Int?     @default(587)
+  smtpUser              String?
+  smtpPass              String?
+  emailFrom             String?
+  whatsAppProvider      String   @default("meta") // meta | twilio
+  whatsAppApiKey        String?
+  whatsAppPhoneId       String?
+  whatsAppAccountSid    String?
+  require2FAForAllStaff Boolean  @default(false)
+  sessionTimeoutMinutes Int      @default(120)
+  allowedLoginAttempts  Int      @default(5)
+  restoreWindowDays     Int      @default(30)
+  updatedAt             DateTime @updatedAt
+}
+
 
 
 

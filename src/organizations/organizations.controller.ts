@@ -13,7 +13,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OrganizationsService } from './organizations.service';
-import { CreateOrganizationDto, UpdateOrganizationDto } from './dto/create-organization.dto';
+import {
+  CreateOrganizationDto,
+  UpdateOrganizationDto,
+} from './dto/create-organization.dto';
 import { DeleteOrganizationDto } from './dto/delete-organization.dto';
 import { INDUSTRIES, type Organization } from './organization.entity';
 import { AuthService } from '../auth/auth.service';
@@ -21,9 +24,16 @@ import { UsersService } from '../users/users.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import type { JwtPayload } from '../common/jwt-payload';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
-import { toPublicUser, type PublicUser, type Membership } from '../users/user.entity';
+import {
+  toPublicUser,
+  type PublicUser,
+  type Membership,
+} from '../users/user.entity';
 
 @Controller('organizations')
 export class OrganizationsController {
@@ -53,7 +63,7 @@ export class OrganizationsController {
 
     const user = await this.usersService.findById(payload.sub);
     if (!user) throw new NotFoundException('Your account no longer exists.');
-    
+
     const memberships = await this.usersService.getMemberships(user.id);
     return { organization, user: toPublicUser(user, memberships) };
   }
@@ -66,17 +76,25 @@ export class OrganizationsController {
     @CurrentMembership() membership: Membership,
     @Body() dto: UpdateOrganizationDto,
   ): Promise<Organization> {
-    return this.organizationsService.update(membership.organizationId, dto, membership.userId);
+    return this.organizationsService.update(
+      membership.organizationId,
+      dto,
+      membership.userId,
+    );
   }
 
   /** The active company the signed-in user belongs to, based on X-Workspace-Id. */
   @Get('me')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  async mine(@CurrentMembership() membership: Membership | undefined): Promise<Organization> {
+  async mine(
+    @CurrentMembership() membership: Membership | undefined,
+  ): Promise<Organization> {
     if (!membership) {
       throw new BadRequestException('X-Workspace-Id header is required.');
     }
-    const organization = await this.organizationsService.findById(membership.organizationId);
+    const organization = await this.organizationsService.findById(
+      membership.organizationId,
+    );
     if (!organization) {
       throw new NotFoundException('Company not found.');
     }
@@ -95,7 +113,12 @@ export class OrganizationsController {
     @Param('id') id: string,
     @Body() dto: DeleteOrganizationDto,
   ): Promise<{ ok: true }> {
-    await this.organizationsService.remove(this.configService, payload.sub, id, dto.confirmName);
+    await this.organizationsService.remove(
+      this.configService,
+      payload.sub,
+      id,
+      dto.confirmName,
+    );
     return { ok: true };
   }
 }

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { UsersService } from '../users/users.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { toPublicUser, type PublicUser, type User } from '../users/user.entity';
 import type { JwtPayload } from '../common/jwt-payload';
 
@@ -19,6 +21,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private getGoogleClient(): OAuth2Client {
@@ -58,9 +61,23 @@ export class AuthService {
   }> {
     const user = await this.usersService.findByEmail(params.email);
 
+    if (!user) {
+      // Check if a platform administrator is mistakenly attempting to log in here
+      const platformUser = await this.prisma.platformUser.findUnique({
+        where: { email: params.email.trim().toLowerCase() },
+      });
+      if (platformUser) {
+        throw new UnauthorizedException(
+          'Platform administrators cannot sign in through the tenant portal. Please use /superadmin/login.',
+        );
+      }
+    }
+
     // Identical response for an unknown email and a wrong password — telling them
     // apart is an account-enumeration leak.
-    const ok = user ? await this.usersService.verifyPassword(user, params.password) : false;
+    const ok = user
+      ? await this.usersService.verifyPassword(user, params.password)
+      : false;
     if (!user || !ok) {
       throw new UnauthorizedException(
         'That email and password combination does not match an account.',
@@ -68,6 +85,26 @@ export class AuthService {
     }
 
     const memberships = await this.usersService.getMemberships(user.id);
+
+    if (memberships.length > 0) {
+      const orgIds = memberships.map((m) => m.organizationId);
+      const orgs = await this.prisma.organization.findMany({
+        where: { id: { in: orgIds } },
+        select: { id: true, status: true },
+      });
+      const allSuspended =
+        orgs.length > 0 && orgs.every((o) => o.status === 'suspended');
+      if (allSuspended) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'ACCOUNT_SUSPENDED',
+          message:
+            'Your organization account has been suspended by the platform administrator. Please contact support.',
+        });
+      }
+    }
+
     return this.issue(user, memberships);
   }
 
@@ -101,7 +138,7 @@ export class AuthService {
 
       email = payload.email;
       const atParts = payload.email.split('@');
-      name = payload.name ?? (atParts.length > 0 ? atParts[0]! : payload.email);
+      name = payload.name ?? (atParts.length > 0 ? atParts[0] : payload.email);
     } catch (err) {
       // Re-throw NestJS HTTP exceptions (e.g. missing client ID) as-is
       if (err instanceof UnauthorizedException) throw err;
@@ -137,7 +174,8 @@ export class AuthService {
     newPassword: string,
   ): Promise<void> {
     const user = await this.usersService.findById(userId);
-    if (!user) throw new UnauthorizedException('Your account no longer exists.');
+    if (!user)
+      throw new UnauthorizedException('Your account no longer exists.');
 
     // A Google-only account has no local password to verify against.
     if (!user.passwordHash) {
@@ -147,7 +185,8 @@ export class AuthService {
     }
 
     const ok = await this.usersService.verifyPassword(user, currentPassword);
-    if (!ok) throw new UnauthorizedException('Your current password is not correct.');
+    if (!ok)
+      throw new UnauthorizedException('Your current password is not correct.');
 
     await this.usersService.updatePassword(userId, newPassword);
   }
@@ -164,10 +203,33 @@ export class AuthService {
   /** Re-issues the token after the org is created, so the JWT carries the new organizationId. */
   async issueFor(user: User): Promise<{ user: PublicUser; token: string }> {
     const memberships = await this.usersService.getMemberships(user.id);
+
+    if (memberships.length > 0) {
+      const orgIds = memberships.map((m) => m.organizationId);
+      const orgs = await this.prisma.organization.findMany({
+        where: { id: { in: orgIds } },
+        select: { id: true, status: true },
+      });
+      const allSuspended =
+        orgs.length > 0 && orgs.every((o) => o.status === 'suspended');
+      if (allSuspended) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'ACCOUNT_SUSPENDED',
+          message:
+            'Your organization account has been suspended by the platform administrator. Please contact support.',
+        });
+      }
+    }
+
     return this.issue(user, memberships);
   }
 
-  private async issue(user: User, memberships: any[]): Promise<{ user: PublicUser; token: string }> {
+  private async issue(
+    user: User,
+    memberships: any[],
+  ): Promise<{ user: PublicUser; token: string }> {
     const payload: JwtPayload = {
       sub: user.id,
     };
@@ -178,5 +240,3 @@ export class AuthService {
     };
   }
 }
-
-

@@ -1,7 +1,21 @@
-import { Controller, Get, Post, Body, Patch, Param, Req, UseGuards, Query, NotFoundException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Req,
+  UseGuards,
+  Query,
+  NotFoundException,
+} from '@nestjs/common';
 import { ComplianceService } from './compliance.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
 import type { Membership } from '../users/user.entity';
 import {
@@ -43,8 +57,14 @@ export class ComplianceController {
 
   @Post('frameworks')
   @RequirePermission('compliance.manage')
-  createFramework(@CurrentMembership() membership: Membership, @Body() dto: CreateFrameworkDto) {
-    return this.complianceService.createFramework(membership.organizationId, dto);
+  createFramework(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: CreateFrameworkDto,
+  ) {
+    return this.complianceService.createFramework(
+      membership.organizationId,
+      dto,
+    );
   }
 
   // ==========================================
@@ -59,8 +79,14 @@ export class ComplianceController {
 
   @Post('requirements')
   @RequirePermission('compliance.manage')
-  createRequirement(@CurrentMembership() membership: Membership, @Body() dto: CreateRequirementDto) {
-    return this.complianceService.createRequirement(membership.organizationId, dto);
+  createRequirement(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: CreateRequirementDto,
+  ) {
+    return this.complianceService.createRequirement(
+      membership.organizationId,
+      dto,
+    );
   }
 
   // ==========================================
@@ -80,12 +106,19 @@ export class ComplianceController {
   @RequirePermission('compliance.view')
   async listMyObligations(@CurrentMembership() membership: Membership) {
     const employee = await this.complianceService.prisma.employee.findFirst({
-      where: { organizationId: membership.organizationId, userId: membership.userId },
+      where: {
+        organizationId: membership.organizationId,
+        userId: membership.userId,
+      },
     });
     if (!employee) return [];
 
     return this.complianceService.prisma.complianceObligation.findMany({
-      where: { organizationId: membership.organizationId, targetType: 'EMPLOYEE', targetId: employee.id },
+      where: {
+        organizationId: membership.organizationId,
+        targetType: 'EMPLOYEE',
+        targetId: employee.id,
+      },
       orderBy: { dueDate: 'asc' },
     });
   }
@@ -107,7 +140,12 @@ export class ComplianceController {
     @Param('id') id: string,
     @Body() dto: UpdateViolationDto,
   ) {
-    return this.complianceService.updateViolation(id, membership.organizationId, membership.userId, dto);
+    return this.complianceService.updateViolation(
+      id,
+      membership.organizationId,
+      membership.userId,
+      dto,
+    );
   }
 
   // ==========================================
@@ -122,8 +160,15 @@ export class ComplianceController {
 
   @Post('exceptions')
   @RequirePermission('compliance.view')
-  requestException(@CurrentMembership() membership: Membership, @Body() dto: CreateExceptionDto) {
-    return this.complianceService.requestException(membership.organizationId, membership.userId, dto);
+  requestException(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: CreateExceptionDto,
+  ) {
+    return this.complianceService.requestException(
+      membership.organizationId,
+      membership.userId,
+      dto,
+    );
   }
 
   // ==========================================
@@ -138,7 +183,10 @@ export class ComplianceController {
 
   @Post('tasks')
   @RequirePermission('compliance.manage')
-  createTask(@CurrentMembership() membership: Membership, @Body() dto: CreateComplianceTaskDto) {
+  createTask(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: CreateComplianceTaskDto,
+  ) {
     return this.complianceService.createTask(
       membership.organizationId,
       dto.obligationId ?? null,
@@ -157,7 +205,12 @@ export class ComplianceController {
     @Param('id') id: string,
     @Body() dto: UpdateComplianceTaskStatusDto,
   ) {
-    return this.complianceService.updateTaskStatus(id, membership.organizationId, dto.status, dto.evidenceUrl);
+    return this.complianceService.updateTaskStatus(
+      id,
+      membership.organizationId,
+      dto.status,
+      dto.evidenceUrl,
+    );
   }
 
   // ==========================================
@@ -172,7 +225,10 @@ export class ComplianceController {
 
   @Post('risks')
   @RequirePermission('compliance.manage')
-  createRisk(@CurrentMembership() membership: Membership, @Body() dto: CreateRiskDto) {
+  createRisk(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: CreateRiskDto,
+  ) {
     return this.complianceService.createRisk(membership.organizationId, dto);
   }
 
@@ -184,11 +240,17 @@ export class ComplianceController {
   @RequirePermission('compliance.view')
   async listMyCourses(@CurrentMembership() membership: Membership) {
     const employee = await this.complianceService.prisma.employee.findFirst({
-      where: { organizationId: membership.organizationId, userId: membership.userId },
+      where: {
+        organizationId: membership.organizationId,
+        userId: membership.userId,
+      },
     });
     if (!employee) return [];
 
-    return this.complianceService.listMyCourses(membership.organizationId, employee.id);
+    return this.complianceService.listMyCourses(
+      membership.organizationId,
+      employee.id,
+    );
   }
 
   @Post('courses/:id/progress')
@@ -199,13 +261,21 @@ export class ComplianceController {
     @Body() dto: UpdateCourseProgressDto,
   ) {
     const employee = await this.complianceService.prisma.employee.findFirst({
-      where: { organizationId: membership.organizationId, userId: membership.userId },
+      where: {
+        organizationId: membership.organizationId,
+        userId: membership.userId,
+      },
     });
     if (!employee) {
       throw new NotFoundException('Employee profile not found.');
     }
 
-    return this.complianceService.updateCourseProgress(membership.organizationId, employee.id, courseId, dto);
+    return this.complianceService.updateCourseProgress(
+      membership.organizationId,
+      employee.id,
+      courseId,
+      dto,
+    );
   }
 
   // ==========================================
@@ -214,14 +284,24 @@ export class ComplianceController {
 
   @Post('policies/acknowledge')
   @RequirePermission('compliance.view')
-  async acknowledgePolicy(@CurrentMembership() membership: Membership, @Body() dto: AcknowledgePolicyDto) {
+  async acknowledgePolicy(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: AcknowledgePolicyDto,
+  ) {
     const employee = await this.complianceService.prisma.employee.findFirst({
-      where: { organizationId: membership.organizationId, userId: membership.userId },
+      where: {
+        organizationId: membership.organizationId,
+        userId: membership.userId,
+      },
     });
     if (!employee) {
       throw new NotFoundException('Employee profile not found.');
     }
 
-    return this.complianceService.acknowledgePolicy(membership.organizationId, employee.id, dto);
+    return this.complianceService.acknowledgePolicy(
+      membership.organizationId,
+      employee.id,
+      dto,
+    );
   }
 }

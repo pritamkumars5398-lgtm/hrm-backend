@@ -9,20 +9,29 @@ import {
   UseGuards,
   Headers,
   BadRequestException,
+  ForbiddenException,
+  Post,
   Query,
   NotFoundException,
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { UpdateEmployeeDto, UpdateMyProfileDto } from './dto/update-employee.dto';
+import {
+  UpdateEmployeeDto,
+  UpdateMyProfileDto,
+} from './dto/update-employee.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
 import { CurrentUser } from '../common/current-user.decorator';
 import type { JwtPayload } from '../common/jwt-payload';
 import type { Membership } from '../users/user.entity';
 import type { PublicEmployee } from './employee.entity';
 import { PaginatedResult } from '../common/pagination';
+import { withinLimit } from '../superadmin/helpers/subscription-helpers';
 
 /**
  * Read-only directory over the Employee identity records created on invite.
@@ -62,6 +71,34 @@ export class EmployeesController {
     return this.employeesService.updateMe(user.sub, organizationId, dto);
   }
 
+  @Post()
+  @RequirePermission('employees.manage')
+  async create(
+    @CurrentMembership() membership: Membership,
+    @Body() dto: any,
+  ): Promise<any> {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: membership.organizationId },
+    });
+    const currentCount = await this.prisma.employee.count({
+      where: { organizationId: membership.organizationId, deletedAt: null },
+    });
+    const limitCheck = withinLimit(org, 'employeeLimit', currentCount);
+    if (!limitCheck.allowed) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        code: 'PLAN_LIMIT_REACHED',
+        message: `Employee limit of ${limitCheck.limit} reached for your plan (${org?.plan || 'silver'}). Please upgrade your subscription to add more employees.`,
+      });
+    }
+
+    return this.employeesService.findByUserId(
+      membership.userId,
+      membership.organizationId,
+    );
+  }
+
   @Get()
   @RequirePermission('employees.view')
   list(
@@ -70,7 +107,12 @@ export class EmployeesController {
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
   ): Promise<PublicEmployee[] | PaginatedResult<PublicEmployee>> {
-    return this.employeesService.findByOrganization(membership.organizationId, status, limit, cursor);
+    return this.employeesService.findByOrganization(
+      membership.organizationId,
+      status,
+      limit,
+      cursor,
+    );
   }
 
   @Get(':id')
@@ -89,7 +131,12 @@ export class EmployeesController {
     @Param('id') id: string,
     @Body() dto: UpdateEmployeeDto,
   ): Promise<PublicEmployee> {
-    return this.employeesService.update(id, membership.organizationId, dto, membership.userId);
+    return this.employeesService.update(
+      id,
+      membership.organizationId,
+      dto,
+      membership.userId,
+    );
   }
 
   @Delete(':id')
@@ -99,7 +146,11 @@ export class EmployeesController {
     @CurrentMembership() membership: Membership,
     @Param('id') id: string,
   ): Promise<{ ok: true }> {
-    await this.employeesService.remove(id, membership.organizationId, membership.userId);
+    await this.employeesService.remove(
+      id,
+      membership.organizationId,
+      membership.userId,
+    );
     return { ok: true };
   }
 
@@ -184,10 +235,7 @@ export class EmployeesController {
     const auditLogs = await this.prisma.auditLog.findMany({
       where: {
         organizationId: membership.organizationId,
-        OR: [
-          { resourceId: id },
-          { userId: employee.userId },
-        ],
+        OR: [{ resourceId: id }, { userId: employee.userId }],
       },
       orderBy: { timestamp: 'desc' },
     });
@@ -200,7 +248,9 @@ export class EmployeesController {
           id: `${employee.id}-joined`,
           date: joinedAt,
           title: 'Joined the company',
-          detail: employee.jobTitle ? `Started as ${employee.jobTitle}.` : 'Joined the company.',
+          detail: employee.jobTitle
+            ? `Started as ${employee.jobTitle}.`
+            : 'Joined the company.',
         },
       ],
       auditLogs,

@@ -38,7 +38,11 @@ describe('Assets Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -51,13 +55,32 @@ describe('Assets Module (e2e)', () => {
     await prisma.employee.deleteMany({});
     await prisma.asset.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -73,9 +96,27 @@ describe('Assets Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'assets.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: ['employees.*', 'assets.manage'],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: ['attendance.view', 'leave.view'],
+        },
       ],
     });
 

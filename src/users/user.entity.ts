@@ -31,7 +31,10 @@ export interface PublicUser {
   memberships?: Membership[];
 }
 
-export function toPublicUser(user: User, memberships: Membership[] = []): PublicUser {
+export function toPublicUser(
+  user: User,
+  memberships: Membership[] = [],
+): PublicUser {
   const { passwordHash: _passwordHash, createdAt: _createdAt, ...safe } = user;
   return { ...safe, memberships };
 }

@@ -23,7 +23,10 @@ describe('Compliance System (e2e)', () => {
   const server = () => app.getHttpServer();
 
   const signIn = async (email: string, password = 'demo1234') => {
-    const res = await request(server()).post('/auth/login').send({ email, password }).expect(200);
+    const res = await request(server())
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(200);
     return authCookie(res);
   };
 
@@ -34,7 +37,13 @@ describe('Compliance System (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
     await app.init();
 
     prisma = app.get(PrismaService);
@@ -54,13 +63,32 @@ describe('Compliance System (e2e)', () => {
     await prisma.policyAcknowledgement.deleteMany({});
     await prisma.courseAssignment.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-3', email: 'manager@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-employee', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-3',
+          email: 'manager@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-employee',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -76,9 +104,33 @@ describe('Compliance System (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-2', userId: 'usr-2', organizationId: orgId, jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-3', userId: 'usr-3', organizationId: orgId, jobTitle: 'HR Manager', permissions: ['compliance.*', 'approvals.*', 'team.*'] },
-        { id: 'mem-employee', userId: 'usr-employee', organizationId: orgId, jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view', 'compliance.view'] },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: orgId,
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-3',
+          userId: 'usr-3',
+          organizationId: orgId,
+          jobTitle: 'HR Manager',
+          permissions: ['compliance.*', 'approvals.*', 'team.*'],
+        },
+        {
+          id: 'mem-employee',
+          userId: 'usr-employee',
+          organizationId: orgId,
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+            'compliance.view',
+          ],
+        },
       ],
     });
 
@@ -215,7 +267,9 @@ describe('Compliance System (e2e)', () => {
         .expect(200);
 
       expect(res.body.length).toBeGreaterThan(0);
-      const matched = res.body.find((o: any) => o.requirementId === requirementId);
+      const matched = res.body.find(
+        (o: any) => o.requirementId === requirementId,
+      );
       expect(matched).toBeDefined();
       obligationId = matched.id;
     });
@@ -251,7 +305,9 @@ describe('Compliance System (e2e)', () => {
         .expect(200);
 
       expect(res.body.status).toBe('COMPLETED');
-      expect(res.body.evidenceUrl).toBe('https://cloudinary.com/evidence-epf.pdf');
+      expect(res.body.evidenceUrl).toBe(
+        'https://cloudinary.com/evidence-epf.pdf',
+      );
     });
 
     it('POST /compliance/risks -> registers a new compliance risk', async () => {

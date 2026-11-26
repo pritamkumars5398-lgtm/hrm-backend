@@ -23,7 +23,11 @@ describe('Auth + Organizations (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
   });
@@ -135,12 +139,19 @@ describe('Auth + Organizations (e2e)', () => {
         .expect(201);
 
       expect(created.body.organization.ownerId).toBe(signup.body.id);
-      expect(created.body.user.memberships[0].organizationId).toBe(created.body.organization.id);
+      expect(created.body.user.memberships[0].organizationId).toBe(
+        created.body.organization.id,
+      );
 
       const refreshed = authCookie(signup); // JWT didn't change
-      
-      const me = await request(server()).get('/auth/me').set('Cookie', refreshed).expect(200);
-      expect(me.body.memberships[0].organizationId).toBe(created.body.organization.id);
+
+      const me = await request(server())
+        .get('/auth/me')
+        .set('Cookie', refreshed)
+        .expect(200);
+      expect(me.body.memberships[0].organizationId).toBe(
+        created.body.organization.id,
+      );
 
       const mine = await request(server())
         .get('/organizations/me')
@@ -159,14 +170,22 @@ describe('Auth + Organizations (e2e)', () => {
       await request(server())
         .post('/organizations')
         .set('Cookie', authCookie(login))
-        .send({ name: 'Second Co', address: 'Somewhere', industry: 'Healthcare' })
+        .send({
+          name: 'Second Co',
+          address: 'Somewhere',
+          industry: 'Healthcare',
+        })
         .expect(201);
     });
 
     it('rejects a duplicate signup email', async () => {
       await request(server())
         .post('/auth/signup')
-        .send({ fullName: 'Impostor', email: 'owner@demo.com', password: 'hunter2xx' })
+        .send({
+          fullName: 'Impostor',
+          email: 'owner@demo.com',
+          password: 'hunter2xx',
+        })
         .expect(409);
     });
 
@@ -180,13 +199,21 @@ describe('Auth + Organizations (e2e)', () => {
     it('rejects an invalid industry', async () => {
       const signup = await request(server())
         .post('/auth/signup')
-        .send({ fullName: 'Test User', email: `t+${Date.now()}@x.com`, password: 'hunter2xx' })
+        .send({
+          fullName: 'Test User',
+          email: `t+${Date.now()}@x.com`,
+          password: 'hunter2xx',
+        })
         .expect(201);
 
       await request(server())
         .post('/organizations')
         .set('Cookie', authCookie(signup))
-        .send({ name: 'Bad Co', address: 'Somewhere', industry: 'Underwater Basket Weaving' })
+        .send({
+          name: 'Bad Co',
+          address: 'Somewhere',
+          industry: 'Underwater Basket Weaving',
+        })
         .expect(400);
     });
   });

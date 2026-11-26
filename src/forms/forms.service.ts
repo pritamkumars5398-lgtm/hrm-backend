@@ -1,11 +1,19 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { CreateFormDto, SubmitResponseDto } from './dto/forms.dto';
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('forms.manage') || permissions.includes('forms.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('forms.manage') ||
+    permissions.includes('forms.*')
+  );
 }
 
 @Injectable()
@@ -15,9 +23,15 @@ export class FormsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async createForm(organizationId: string, permissions: string[], dto: CreateFormDto) {
+  async createForm(
+    organizationId: string,
+    permissions: string[],
+    dto: CreateFormDto,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage forms.');
+      throw new ForbiddenException(
+        'You do not have permission to manage forms.',
+      );
     }
 
     const form = await this.prisma.formDefinition.create({
@@ -75,7 +89,10 @@ export class FormsService {
             id: r.id,
             formId: r.formId,
             respondentName: r.respondentName,
-            submittedAt: r.submittedAt.toISOString().slice(0, 19).replace('T', ' '),
+            submittedAt: r.submittedAt
+              .toISOString()
+              .slice(0, 19)
+              .replace('T', ' '),
             answers,
           };
         });
@@ -94,7 +111,9 @@ export class FormsService {
 
   async deleteForm(id: string, organizationId: string, permissions: string[]) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage forms.');
+      throw new ForbiddenException(
+        'You do not have permission to manage forms.',
+      );
     }
 
     const form = await this.prisma.formDefinition.findUnique({ where: { id } });
@@ -113,8 +132,14 @@ export class FormsService {
     return { success: true };
   }
 
-  async submitResponse(formId: string, organizationId: string, dto: SubmitResponseDto) {
-    const form = await this.prisma.formDefinition.findUnique({ where: { id: formId } });
+  async submitResponse(
+    formId: string,
+    organizationId: string,
+    dto: SubmitResponseDto,
+  ) {
+    const form = await this.prisma.formDefinition.findUnique({
+      where: { id: formId },
+    });
     if (!form || form.organizationId !== organizationId) {
       throw new NotFoundException('Form not found.');
     }
@@ -133,13 +158,22 @@ export class FormsService {
       id: response.id,
       formId: response.formId,
       respondentName: response.respondentName,
-      submittedAt: response.submittedAt.toISOString().slice(0, 19).replace('T', ' '),
+      submittedAt: response.submittedAt
+        .toISOString()
+        .slice(0, 19)
+        .replace('T', ' '),
       answers: dto.answers,
     };
   }
 
-  async listResponses(formId: string, organizationId: string, permissions: string[]) {
-    const form = await this.prisma.formDefinition.findUnique({ where: { id: formId } });
+  async listResponses(
+    formId: string,
+    organizationId: string,
+    permissions: string[],
+  ) {
+    const form = await this.prisma.formDefinition.findUnique({
+      where: { id: formId },
+    });
     if (!form || form.organizationId !== organizationId) {
       throw new NotFoundException('Form not found.');
     }
@@ -166,9 +200,16 @@ export class FormsService {
     });
   }
 
-  async assignForm(id: string, organizationId: string, permissions: string[], employeeId: string) {
+  async assignForm(
+    id: string,
+    organizationId: string,
+    permissions: string[],
+    employeeId: string,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage forms.');
+      throw new ForbiddenException(
+        'You do not have permission to manage forms.',
+      );
     }
 
     const form = await this.prisma.formDefinition.findUnique({ where: { id } });
@@ -176,8 +217,14 @@ export class FormsService {
       throw new NotFoundException('Form not found.');
     }
 
-    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
-    if (!employee || employee.organizationId !== organizationId || employee.deletedAt) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
+    if (
+      !employee ||
+      employee.organizationId !== organizationId ||
+      employee.deletedAt
+    ) {
       throw new NotFoundException('Employee not found.');
     }
 

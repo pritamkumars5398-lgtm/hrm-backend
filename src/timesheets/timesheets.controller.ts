@@ -1,6 +1,19 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { TimesheetsService } from './timesheets.service';
-import { SaveTimesheetDto, UpdateTimesheetStatusDto } from './dto/timesheets.dto';
+import {
+  SaveTimesheetDto,
+  UpdateTimesheetStatusDto,
+} from './dto/timesheets.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
@@ -24,7 +37,11 @@ export class TimesheetsController {
     @Body() dto: SaveTimesheetDto,
   ) {
     const membership = requireMembership(m);
-    return this.timesheetsService.saveTimesheet(membership.organizationId, membership.userId, dto);
+    return this.timesheetsService.saveTimesheet(
+      membership.organizationId,
+      membership.userId,
+      dto,
+    );
   }
 
   @Get()
@@ -34,9 +51,15 @@ export class TimesheetsController {
   ) {
     const membership = requireMembership(m);
     if (!weekStartDate) {
-      throw new BadRequestException('weekStartDate query parameter is required.');
+      throw new BadRequestException(
+        'weekStartDate query parameter is required.',
+      );
     }
-    return this.timesheetsService.getTimesheet(membership.organizationId, membership.userId, weekStartDate);
+    return this.timesheetsService.getTimesheet(
+      membership.organizationId,
+      membership.userId,
+      weekStartDate,
+    );
   }
 
   @Patch(':id/status')
@@ -46,12 +69,21 @@ export class TimesheetsController {
     @Body() dto: UpdateTimesheetStatusDto,
   ) {
     const membership = requireMembership(m);
-    return this.timesheetsService.updateStatus(id, membership.organizationId, membership.userId, membership.permissions, dto.status);
+    return this.timesheetsService.updateStatus(
+      id,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto.status,
+    );
   }
 
   @Get('all')
   async listAllTimesheets(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.timesheetsService.listAll(membership.organizationId, membership.permissions);
+    return this.timesheetsService.listAll(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 }

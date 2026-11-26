@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
  */
 @Controller()
 export class HealthController {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   @Get()
   root() {

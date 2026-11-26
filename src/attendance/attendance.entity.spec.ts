@@ -6,7 +6,12 @@ describe('attendance.entity helpers', () => {
     expect(zero).toBe(0);
 
     // ~111m per 0.001 degree latitude
-    const approxHundredMeters = distanceMeters(19.1136, 72.8697, 19.1145, 72.8697);
+    const approxHundredMeters = distanceMeters(
+      19.1136,
+      72.8697,
+      19.1145,
+      72.8697,
+    );
     expect(approxHundredMeters).toBeGreaterThan(90);
     expect(approxHundredMeters).toBeLessThan(110);
   });
@@ -45,4 +50,3 @@ describe('attendance.entity helpers', () => {
     expect(extractPunchMeta(raw, 'out')).toBeNull();
   });
 });
-

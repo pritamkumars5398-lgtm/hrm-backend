@@ -1,6 +1,13 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   distanceMeters,
   extractPunchMeta,
@@ -23,12 +30,17 @@ import type {
 } from './dto/punch.dto';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
 /** Does this permission set grant company-wide attendance? Mirrors PermissionsGuard's matching. */
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('attendance.manage') || permissions.includes('attendance.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('attendance.manage') ||
+    permissions.includes('attendance.*')
+  );
 }
 
 @Injectable()
@@ -36,6 +48,7 @@ export class AttendanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly approvalsService: ApprovalsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Resolves the caller's own Employee record in this org, or null if they have none. */
@@ -47,7 +60,11 @@ export class AttendanceService {
   }
 
   /** Resolves punch metadata + validates geofence when enabled on the workspace. */
-  private async resolvePunchPayload(organizationId: string, kind: 'in' | 'out', dto?: PunchDto) {
+  private async resolvePunchPayload(
+    organizationId: string,
+    kind: 'in' | 'out',
+    dto?: PunchDto,
+  ) {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: {
@@ -59,19 +76,30 @@ export class AttendanceService {
     });
 
     const method = dto?.method ?? 'MOBILE';
-    const hasCoords = typeof dto?.latitude === 'number' && typeof dto?.longitude === 'number';
-    const hasOffice = org?.officeLatitude != null && org?.officeLongitude != null;
+    const hasCoords =
+      typeof dto?.latitude === 'number' && typeof dto?.longitude === 'number';
+    const hasOffice =
+      org?.officeLatitude != null && org?.officeLongitude != null;
     const radius = org?.geofenceRadiusMeters ?? 250;
 
     const dist =
       hasCoords && hasOffice
-        ? Math.round(distanceMeters(dto!.latitude!, dto!.longitude!, org!.officeLatitude!, org!.officeLongitude!))
+        ? Math.round(
+            distanceMeters(
+              dto.latitude!,
+              dto.longitude!,
+              org.officeLatitude!,
+              org.officeLongitude!,
+            ),
+          )
         : null;
 
     let geofenceStatus = 'NOT_CONFIGURED';
     if (org?.geofenceEnabled) {
       if (!hasCoords) {
-        throw new BadRequestException('GPS location is required when office geofencing is enabled.');
+        throw new BadRequestException(
+          'GPS location is required when office geofencing is enabled.',
+        );
       }
       if (hasOffice && dist !== null) {
         if (dist > radius && method !== 'FIELD') {
@@ -114,10 +142,16 @@ export class AttendanceService {
     };
   }
 
-  async checkIn(userId: string, organizationId: string, dto?: PunchDto): Promise<void> {
+  async checkIn(
+    userId: string,
+    organizationId: string,
+    dto?: PunchDto,
+  ): Promise<void> {
     const employee = await this.myEmployee(userId, organizationId);
     if (!employee) {
-      throw new NotFoundException('No employee record found for you in this company — ask your Owner or HR to add one.');
+      throw new NotFoundException(
+        'No employee record found for you in this company — ask your Owner or HR to add one.',
+      );
     }
 
     const today = isoDate(new Date());
@@ -126,7 +160,9 @@ export class AttendanceService {
     });
 
     if (existing?.checkIn && !existing?.checkOut) {
-      throw new ConflictException('You have already clocked in and your shift is currently in progress.');
+      throw new ConflictException(
+        'You have already clocked in and your shift is currently in progress.',
+      );
     }
 
     const punchData = await this.resolvePunchPayload(organizationId, 'in', dto);
@@ -174,14 +210,50 @@ export class AttendanceService {
       resource: 'AttendanceRecord',
       resourceId: today,
       result: 'ALLOW',
-      details: { info: 'Checked in successfully.', method: punchData.checkInMethod, geofence: punchData.checkInGeofenceStatus },
+      details: {
+        info: 'Checked in successfully.',
+        method: punchData.checkInMethod,
+        geofence: punchData.checkInGeofenceStatus,
+      },
     });
+
+    // Automatic default system notification
+    try {
+      const settings = await this.prisma.notificationSetting.findUnique({
+        where: { organizationId },
+      });
+      if (!settings || settings.clockInSuccess) {
+        const timeStr = new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        });
+        await this.notifications.createSystemNotification({
+          organizationId,
+          employeeId: employee.id,
+          userId,
+          title: 'Clock In Successful',
+          body: `You checked in at ${timeStr}. Have a productive day!`,
+          type: 'SYSTEM',
+          priority: 'NORMAL',
+          icon: 'check-circle',
+        });
+      }
+    } catch {
+      // Notification dispatch failure must never rollback punch action
+    }
   }
 
-  async checkOut(userId: string, organizationId: string, dto?: PunchDto): Promise<void> {
+  async checkOut(
+    userId: string,
+    organizationId: string,
+    dto?: PunchDto,
+  ): Promise<void> {
     const employee = await this.myEmployee(userId, organizationId);
     if (!employee) {
-      throw new NotFoundException('No employee record found for you in this company — ask your Owner or HR to add one.');
+      throw new NotFoundException(
+        'No employee record found for you in this company — ask your Owner or HR to add one.',
+      );
     }
 
     const today = isoDate(new Date());
@@ -196,7 +268,11 @@ export class AttendanceService {
       throw new BadRequestException('You have already checked out today.');
     }
 
-    const punchData = await this.resolvePunchPayload(organizationId, 'out', dto);
+    const punchData = await this.resolvePunchPayload(
+      organizationId,
+      'out',
+      dto,
+    );
 
     await this.prisma.attendanceRecord.update({
       where: { id: existing.id },
@@ -211,14 +287,50 @@ export class AttendanceService {
       resource: 'AttendanceRecord',
       resourceId: today,
       result: 'ALLOW',
-      details: { info: 'Checked out successfully.', method: punchData.checkOutMethod, geofence: punchData.checkOutGeofenceStatus },
+      details: {
+        info: 'Checked out successfully.',
+        method: punchData.checkOutMethod,
+        geofence: punchData.checkOutGeofenceStatus,
+      },
     });
+
+    // Automatic default system notification
+    try {
+      const settings = await this.prisma.notificationSetting.findUnique({
+        where: { organizationId },
+      });
+      if (!settings || settings.clockOutSuccess) {
+        const timeStr = new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        });
+        await this.notifications.createSystemNotification({
+          organizationId,
+          employeeId: employee.id,
+          userId,
+          title: 'Clock Out Successful',
+          body: `You checked out at ${timeStr}. Attendance completed for today.`,
+          type: 'SYSTEM',
+          priority: 'NORMAL',
+          icon: 'log-out',
+        });
+      }
+    } catch {
+      // Notification dispatch failure must never rollback punch action
+    }
   }
 
-  async requestCorrection(userId: string, organizationId: string, dto: AttendanceCorrectionDto): Promise<void> {
+  async requestCorrection(
+    userId: string,
+    organizationId: string,
+    dto: AttendanceCorrectionDto,
+  ): Promise<void> {
     const employee = await this.myEmployee(userId, organizationId);
     if (!employee) {
-      throw new NotFoundException('No employee record found for you in this company — ask your Owner or HR to add one.');
+      throw new NotFoundException(
+        'No employee record found for you in this company — ask your Owner or HR to add one.',
+      );
     }
 
     // Check if there is already a pending correction for this employee and date
@@ -228,17 +340,19 @@ export class AttendanceService {
         requesterId: employee.id,
         sourceModule: 'Attendance',
         status: 'PENDING',
-        details: { contains: dto.date }
-      }
+        details: { contains: dto.date },
+      },
     });
 
     if (pendingCorrection) {
-      throw new ConflictException('You already have a pending correction request for this date.');
+      throw new ConflictException(
+        'You already have a pending correction request for this date.',
+      );
     }
 
     // Find the recordId if one already exists
     const existing = await this.prisma.attendanceRecord.findFirst({
-      where: { organizationId, employeeId: employee.id, date: dto.date }
+      where: { organizationId, employeeId: employee.id, date: dto.date },
     });
 
     const sourceRecordId = existing ? existing.id : 'new-att';
@@ -261,7 +375,7 @@ export class AttendanceService {
       resource: 'ApprovalRequest',
       resourceId: sourceRecordId,
       result: 'ALLOW',
-      details: { info: 'Requested attendance correction.', payload: dto }
+      details: { info: 'Requested attendance correction.', payload: dto },
     });
   }
 
@@ -303,22 +417,41 @@ export class AttendanceService {
     const employeeIds = employees.map((e) => e.id);
     const rawRecords = employeeIds.length
       ? await this.prisma.attendanceRecord.findMany({
-          where: { organizationId, employeeId: { in: employeeIds }, date: { gte: monthStart, lte: monthEnd } },
+          where: {
+            organizationId,
+            employeeId: { in: employeeIds },
+            date: { gte: monthStart, lte: monthEnd },
+          },
         })
       : [];
 
-    const recordByKey = new Map(rawRecords.map((r) => [`${r.employeeId}:${r.date}`, r]));
+    const recordByKey = new Map(
+      rawRecords.map((r) => [`${r.employeeId}:${r.date}`, r]),
+    );
 
     // Approved leave overlapping this month, expanded to a per-day lookup —
     // a day covered by approved leave is neither "present" nor "absent".
     const approvedLeave = employeeIds.length
       ? await this.prisma.leaveRequest.findMany({
-          where: { organizationId, employeeId: { in: employeeIds }, status: 'APPROVED', startDate: { lte: monthEnd }, endDate: { gte: monthStart } },
+          where: {
+            organizationId,
+            employeeId: { in: employeeIds },
+            status: 'APPROVED',
+            startDate: { lte: monthEnd },
+            endDate: { gte: monthStart },
+          },
         })
       : [];
-    const leaveByKey = new Map<string, { type: string; isHalfDay: boolean; period: string | null }>();
+    const leaveByKey = new Map<
+      string,
+      { type: string; isHalfDay: boolean; period: string | null }
+    >();
     for (const req of approvedLeave) {
-      for (let d = new Date(`${req.startDate}T00:00:00`); isoDate(d) <= req.endDate; d.setDate(d.getDate() + 1)) {
+      for (
+        let d = new Date(`${req.startDate}T00:00:00`);
+        isoDate(d) <= req.endDate;
+        d.setDate(d.getDate() + 1)
+      ) {
         const iso = isoDate(d);
         if (iso >= monthStart && iso <= monthEnd) {
           leaveByKey.set(`${req.employeeId}:${iso}`, {
@@ -343,7 +476,12 @@ export class AttendanceService {
       const myRecord =
         recordByKey.get(`${myEmployeeRecord.id}:${todayISO}`) ??
         (await this.prisma.attendanceRecord.findUnique({
-          where: { employeeId_date: { employeeId: myEmployeeRecord.id, date: todayISO } },
+          where: {
+            employeeId_date: {
+              employeeId: myEmployeeRecord.id,
+              date: todayISO,
+            },
+          },
         }));
 
       // Independent of `leaveByKey` above, which is scoped to the queried
@@ -389,7 +527,14 @@ export class AttendanceService {
 
         const raw = recordByKey.get(`${employee.id}:${iso}`);
         const record = toPublicRecord(
-          raw ?? { id: `absent-${employee.id}-${iso}`, organizationId, employeeId: employee.id, date: iso, checkIn: null, checkOut: null },
+          raw ?? {
+            id: `absent-${employee.id}-${iso}`,
+            organizationId,
+            employeeId: employee.id,
+            date: iso,
+            checkIn: null,
+            checkOut: null,
+          },
           employee,
           null,
           leaveByKey.get(`${employee.id}:${iso}`),
@@ -417,7 +562,14 @@ export class AttendanceService {
         const bucket = byDate.get(todayISO) ?? [];
         bucket.push(
           toPublicRecord(
-            raw ?? { id: `leave-${employee.id}-${todayISO}`, organizationId, employeeId: employee.id, date: todayISO, checkIn: null, checkOut: null },
+            raw ?? {
+              id: `leave-${employee.id}-${todayISO}`,
+              organizationId,
+              employeeId: employee.id,
+              date: todayISO,
+              checkIn: null,
+              checkOut: null,
+            },
             employee,
             null,
             leaveToday,
@@ -461,14 +613,23 @@ export class AttendanceService {
     const workingDays = days;
     const fallback = workingDays.at(-1)?.date ?? todayISO;
     const selectedDate =
-      params.selectedDate ?? (byDate.has(todayISO) || days.some((d) => d.date === todayISO) ? todayISO : fallback);
+      params.selectedDate ??
+      (byDate.has(todayISO) || days.some((d) => d.date === todayISO)
+        ? todayISO
+        : fallback);
 
-    const today = (byDate.get(selectedDate) ?? []).sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+    const today = (byDate.get(selectedDate) ?? []).sort((a, b) =>
+      a.employeeName.localeCompare(b.employeeName),
+    );
     const workedToday = today.filter((r) => r.hours > 0);
     const avgHours =
       workedToday.length === 0
-          ? 0
-          : Math.round((workedToday.reduce((sum, r) => sum + r.hours, 0) / workedToday.length) * 10) / 10;
+        ? 0
+        : Math.round(
+            (workedToday.reduce((sum, r) => sum + r.hours, 0) /
+              workedToday.length) *
+              10,
+          ) / 10;
 
     const myMonthRecords = myEmployeeRecord
       ? [...byDate.values()]
@@ -524,17 +685,27 @@ export class AttendanceService {
     dto: UpdateAttendanceSettingsDto,
   ): Promise<PublicAttendanceSettings> {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('Only Owner or HR can modify office geofence settings.');
+      throw new ForbiddenException(
+        'Only Owner or HR can modify office geofence settings.',
+      );
     }
 
     const updated = await this.prisma.organization.update({
       where: { id: organizationId },
       data: {
         ...(dto.officeName !== undefined ? { officeName: dto.officeName } : {}),
-        ...(dto.geofenceEnabled !== undefined ? { geofenceEnabled: dto.geofenceEnabled } : {}),
-        ...(dto.officeLatitude !== undefined ? { officeLatitude: dto.officeLatitude } : {}),
-        ...(dto.officeLongitude !== undefined ? { officeLongitude: dto.officeLongitude } : {}),
-        ...(dto.geofenceRadiusMeters !== undefined ? { geofenceRadiusMeters: dto.geofenceRadiusMeters } : {}),
+        ...(dto.geofenceEnabled !== undefined
+          ? { geofenceEnabled: dto.geofenceEnabled }
+          : {}),
+        ...(dto.officeLatitude !== undefined
+          ? { officeLatitude: dto.officeLatitude }
+          : {}),
+        ...(dto.officeLongitude !== undefined
+          ? { officeLongitude: dto.officeLongitude }
+          : {}),
+        ...(dto.geofenceRadiusMeters !== undefined
+          ? { geofenceRadiusMeters: dto.geofenceRadiusMeters }
+          : {}),
       },
       select: {
         officeName: true,
@@ -552,7 +723,10 @@ export class AttendanceService {
       resource: 'Organization',
       resourceId: organizationId,
       result: 'ALLOW',
-      details: { info: 'Updated office geofence settings.', geofenceEnabled: updated.geofenceEnabled },
+      details: {
+        info: 'Updated office geofence settings.',
+        geofenceEnabled: updated.geofenceEnabled,
+      },
     });
 
     return {
@@ -583,13 +757,16 @@ export class AttendanceService {
       checkedInAt: Date;
       checkedOutAt: Date | null;
     },
-    emp: { firstName: string; lastName: string; department: string } | undefined,
+    emp:
+      { firstName: string; lastName: string; department: string } | undefined,
   ): PublicFieldVisit {
     return {
       id: v.id,
       organizationId: v.organizationId,
       employeeId: v.employeeId,
-      employeeName: emp ? `${emp.firstName} ${emp.lastName}`.trim() : 'Employee',
+      employeeName: emp
+        ? `${emp.firstName} ${emp.lastName}`.trim()
+        : 'Employee',
       department: emp?.department ?? 'Field',
       date: v.date,
       clientName: v.clientName,
@@ -619,7 +796,9 @@ export class AttendanceService {
       where: { organizationId: params.organizationId },
     });
     const empMap = new Map(employees.map((e) => [e.id, e]));
-    const myEmp = employees.find((e) => e.userId === params.userId && !e.deletedAt);
+    const myEmp = employees.find(
+      (e) => e.userId === params.userId && !e.deletedAt,
+    );
 
     if (!manage && !myEmp) {
       return [];
@@ -634,13 +813,21 @@ export class AttendanceService {
       orderBy: { checkedInAt: 'desc' },
     });
 
-    return visits.map((v) => this.toPublicFieldVisit(v, empMap.get(v.employeeId)));
+    return visits.map((v) =>
+      this.toPublicFieldVisit(v, empMap.get(v.employeeId)),
+    );
   }
 
-  async startFieldVisit(userId: string, organizationId: string, dto: CreateFieldVisitDto): Promise<PublicFieldVisit> {
+  async startFieldVisit(
+    userId: string,
+    organizationId: string,
+    dto: CreateFieldVisitDto,
+  ): Promise<PublicFieldVisit> {
     const employee = await this.myEmployee(userId, organizationId);
     if (!employee) {
-      throw new NotFoundException('No employee record found for you in this company — ask your Owner or HR to add one.');
+      throw new NotFoundException(
+        'No employee record found for you in this company — ask your Owner or HR to add one.',
+      );
     }
 
     const today = isoDate(new Date());
@@ -685,15 +872,21 @@ export class AttendanceService {
   ): Promise<PublicFieldVisit> {
     const employee = await this.myEmployee(userId, organizationId);
     if (!employee) {
-      throw new NotFoundException('No employee record found for you in this company.');
+      throw new NotFoundException(
+        'No employee record found for you in this company.',
+      );
     }
 
-    const existing = await this.prisma.fieldVisit.findUnique({ where: { id: visitId } });
+    const existing = await this.prisma.fieldVisit.findUnique({
+      where: { id: visitId },
+    });
     if (!existing || existing.organizationId !== organizationId) {
       throw new NotFoundException('Field visit not found.');
     }
     if (existing.employeeId !== employee.id) {
-      throw new ForbiddenException('You can only complete your own field visits.');
+      throw new ForbiddenException(
+        'You can only complete your own field visits.',
+      );
     }
     if (existing.status === 'COMPLETED') {
       throw new ConflictException('This field visit is already completed.');

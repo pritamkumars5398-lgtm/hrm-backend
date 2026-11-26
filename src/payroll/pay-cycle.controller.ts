@@ -1,4 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Patch,
+  UseGuards,
+} from '@nestjs/common';
 import { PayCycleService } from './pay-cycle.service';
 import { UpdatePayCycleDto } from './dto/update-pay-cycle.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -20,9 +27,14 @@ export class PayCycleController {
   constructor(private readonly payCycleService: PayCycleService) {}
 
   @Get()
-  async get(@CurrentMembership() m: Membership | undefined): Promise<PublicPayCycle> {
+  async get(
+    @CurrentMembership() m: Membership | undefined,
+  ): Promise<PublicPayCycle> {
     const membership = requireMembership(m);
-    return this.payCycleService.get(membership.organizationId, membership.permissions);
+    return this.payCycleService.get(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Patch()
@@ -31,6 +43,10 @@ export class PayCycleController {
     @Body() dto: UpdatePayCycleDto,
   ): Promise<PublicPayCycle> {
     const membership = requireMembership(m);
-    return this.payCycleService.update(membership.organizationId, membership.permissions, dto);
+    return this.payCycleService.update(
+      membership.organizationId,
+      membership.permissions,
+      dto,
+    );
   }
 }

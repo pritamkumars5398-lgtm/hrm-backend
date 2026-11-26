@@ -40,7 +40,11 @@ describe('Auth & ABAC Security (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -53,15 +57,46 @@ describe('Auth & ABAC Security (e2e)', () => {
     await prisma.employee.deleteMany({});
 
     // Seed test users with pre-calculated password hash for 'demo1234'
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-3', email: 'manager@demo.com', name: 'Samuel Okafor', avatarInitials: 'SO', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
-        { id: 'usr-5', email: 'unauthorized@demo.com', name: 'Unauthorized User', avatarInitials: 'UU', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-3',
+          email: 'manager@demo.com',
+          name: 'Samuel Okafor',
+          avatarInitials: 'SO',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
+        {
+          id: 'usr-5',
+          email: 'unauthorized@demo.com',
+          name: 'Unauthorized User',
+          avatarInitials: 'UU',
+          passwordHash,
+        },
       ],
     });
 
@@ -79,10 +114,52 @@ describe('Auth & ABAC Security (e2e)', () => {
     // Seed memberships
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-3', userId: 'usr-3', organizationId: 'org-alderway', jobTitle: 'Engineering Manager', permissions: ['attendance.view', 'leave.approve', 'performance.view', 'documents.view'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-3',
+          userId: 'usr-3',
+          organizationId: 'org-alderway',
+          jobTitle: 'Engineering Manager',
+          permissions: [
+            'attendance.view',
+            'leave.approve',
+            'performance.view',
+            'documents.view',
+          ],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -217,7 +294,9 @@ describe('Auth & ABAC Security (e2e)', () => {
         .set('Cookie', cookie)
         .expect(200);
 
-      const cleared = (logoutRes.headers['set-cookie'] as unknown as string[])[0];
+      const cleared = (
+        logoutRes.headers['set-cookie'] as unknown as string[]
+      )[0];
       expect(cleared).toContain(`${AUTH_COOKIE}=;`);
     });
   });
@@ -240,7 +319,9 @@ describe('Auth & ABAC Security (e2e)', () => {
 
     it('returns own employee profile for CEO/Owner (auto-created if missing)', async () => {
       // Temporarily delete Owner's Employee record to check auto-creation
-      await prisma.employee.deleteMany({ where: { userId: 'usr-2', organizationId: 'org-alderway' } });
+      await prisma.employee.deleteMany({
+        where: { userId: 'usr-2', organizationId: 'org-alderway' },
+      });
 
       const res = await request(server())
         .get('/employees/me')
@@ -300,7 +381,7 @@ describe('Auth & ABAC Security (e2e)', () => {
     it('allows Employee to read their own profile, but denies reading others', async () => {
       // emp-4 is Amit Patel (Employee)
       // emp-3 is Samuel Okafor (Manager)
-      
+
       // amit reads himself -> OK
       await request(server())
         .get('/employees/emp-4')
@@ -320,7 +401,7 @@ describe('Auth & ABAC Security (e2e)', () => {
       // Deactivate Amit Patel (Employee, emp-4)
       await prisma.employee.update({
         where: { id: 'emp-4' },
-        data: { deletedAt: new Date() }
+        data: { deletedAt: new Date() },
       });
 
       // Amit tries to call /employees/me -> 403 Forbidden
@@ -340,7 +421,7 @@ describe('Auth & ABAC Security (e2e)', () => {
       // Reactivate for subsequent runs/tests cleanliness
       await prisma.employee.update({
         where: { id: 'emp-4' },
-        data: { deletedAt: null }
+        data: { deletedAt: null },
       });
     });
   });

@@ -1,4 +1,12 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,34 +39,46 @@ export class OrganizationsService implements OnModuleInit {
    */
   async onModuleInit(): Promise<void> {
     try {
-      const existing = await this.prisma.organization.findUnique({ where: { id: 'org-alderway' } }).catch(() => null);
+      const existing = await this.prisma.organization
+        .findUnique({ where: { id: 'org-alderway' } })
+        .catch(() => null);
       if (!existing) {
-        await this.prisma.organization.create({
-          data: {
-            id: 'org-alderway',
-            name: 'Alderway Labs',
-            address: '4 Wharf Road, London, E15 2QR, United Kingdom',
-            industry: 'Software & Technology',
-            ownerId: 'usr-1',
-          },
-        }).catch((err) => {
-          if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
-            throw err;
-          }
-        });
+        await this.prisma.organization
+          .create({
+            data: {
+              id: 'org-alderway',
+              name: 'Alderway Labs',
+              address: '4 Wharf Road, London, E15 2QR, United Kingdom',
+              industry: 'Software & Technology',
+              ownerId: 'usr-1',
+            },
+          })
+          .catch((err) => {
+            if (
+              !String(err).includes('replica set') &&
+              !String(err).includes('P2031')
+            ) {
+              throw err;
+            }
+          });
       }
 
       this.logger.log('Seeded demo organisation');
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (!msg.includes('replica set') && !msg.includes('P2031')) {
-        this.logger.error('Skipped demo organisation seeding — check MONGO_URI / network.', msg);
+        this.logger.error(
+          'Skipped demo organisation seeding — check MONGO_URI / network.',
+          msg,
+        );
       }
     }
   }
 
   findById(id: string): Promise<Organization | null> {
-    return this.prisma.organization.findUnique({ where: { id } }) as Promise<Organization | null>;
+    return this.prisma.organization.findUnique({
+      where: { id },
+    });
   }
 
   /** Company profile edits from Settings. Owner-only — enforced at the controller. */
@@ -76,26 +96,44 @@ export class OrganizationsService implements OnModuleInit {
     },
     userId?: string,
   ): Promise<Organization> {
-    const existing = await this.prisma.organization.findUnique({ where: { id } });
+    const existing = await this.prisma.organization.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Company not found.');
 
     if (patch.attendanceWorkingHours !== undefined) {
-      if (patch.attendanceWorkingHours <= 0 || patch.attendanceWorkingHours > 24) {
-        throw new BadRequestException('Working hours must be between 1 and 24.');
+      if (
+        patch.attendanceWorkingHours <= 0 ||
+        patch.attendanceWorkingHours > 24
+      ) {
+        throw new BadRequestException(
+          'Working hours must be between 1 and 24.',
+        );
       }
     }
 
-    const workingHours = patch.attendanceWorkingHours ?? existing.attendanceWorkingHours ?? 8.0;
+    const workingHours =
+      patch.attendanceWorkingHours ?? existing.attendanceWorkingHours ?? 8.0;
 
     if (patch.attendanceHalfDayThreshold !== undefined) {
-      if (patch.attendanceHalfDayThreshold <= 0 || patch.attendanceHalfDayThreshold > workingHours) {
-        throw new BadRequestException('Half-day threshold must be greater than 0 and less than total working hours.');
+      if (
+        patch.attendanceHalfDayThreshold <= 0 ||
+        patch.attendanceHalfDayThreshold > workingHours
+      ) {
+        throw new BadRequestException(
+          'Half-day threshold must be greater than 0 and less than total working hours.',
+        );
       }
     }
 
-    if (patch.attendanceLateThreshold !== undefined && patch.attendanceLateThreshold !== '') {
+    if (
+      patch.attendanceLateThreshold !== undefined &&
+      patch.attendanceLateThreshold !== ''
+    ) {
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(patch.attendanceLateThreshold)) {
-        throw new BadRequestException('Late threshold must be a valid HH:MM time string (e.g. 09:30).');
+        throw new BadRequestException(
+          'Late threshold must be a valid HH:MM time string (e.g. 09:30).',
+        );
       }
     }
 
@@ -106,12 +144,23 @@ export class OrganizationsService implements OnModuleInit {
         ...(patch.address ? { address: patch.address.trim() } : {}),
         ...(patch.industry ? { industry: patch.industry } : {}),
         ...(patch.leaveNotificationEmail !== undefined
-          ? { leaveNotificationEmail: patch.leaveNotificationEmail.trim() || null }
+          ? {
+              leaveNotificationEmail:
+                patch.leaveNotificationEmail.trim() || null,
+            }
           : {}),
-        ...(patch.attendanceLateThreshold !== undefined ? { attendanceLateThreshold: patch.attendanceLateThreshold } : {}),
-        ...(patch.attendanceHalfDayThreshold !== undefined ? { attendanceHalfDayThreshold: patch.attendanceHalfDayThreshold } : {}),
-        ...(patch.attendanceWorkingHours !== undefined ? { attendanceWorkingHours: patch.attendanceWorkingHours } : {}),
-        ...(patch.attendanceHolidays !== undefined ? { attendanceHolidays: patch.attendanceHolidays } : {}),
+        ...(patch.attendanceLateThreshold !== undefined
+          ? { attendanceLateThreshold: patch.attendanceLateThreshold }
+          : {}),
+        ...(patch.attendanceHalfDayThreshold !== undefined
+          ? { attendanceHalfDayThreshold: patch.attendanceHalfDayThreshold }
+          : {}),
+        ...(patch.attendanceWorkingHours !== undefined
+          ? { attendanceWorkingHours: patch.attendanceWorkingHours }
+          : {}),
+        ...(patch.attendanceHolidays !== undefined
+          ? { attendanceHolidays: patch.attendanceHolidays }
+          : {}),
       },
     })) as Organization;
 
@@ -180,34 +229,60 @@ export class OrganizationsService implements OnModuleInit {
    * Permanently deletes a company and every row scoped to it across every
    * module.
    */
-  async remove(configService: ConfigService, userId: string, organizationId: string, confirmName: string): Promise<void> {
-    const organization = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+  async remove(
+    configService: ConfigService,
+    userId: string,
+    organizationId: string,
+    confirmName: string,
+  ): Promise<void> {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+    });
     if (!organization) {
       throw new NotFoundException('That company no longer exists.');
     }
 
     if (organization.ownerId !== userId) {
-      throw new ForbiddenException('Only the Owner who created this company can delete it.');
+      throw new ForbiddenException(
+        'Only the Owner who created this company can delete it.',
+      );
     }
 
     if (organization.name.trim() !== confirmName.trim()) {
-      throw new BadRequestException('The company name you entered does not match.');
+      throw new BadRequestException(
+        'The company name you entered does not match.',
+      );
     }
 
-    const totalMemberships = await this.prisma.membership.count({ where: { userId } });
+    const totalMemberships = await this.prisma.membership.count({
+      where: { userId },
+    });
     if (totalMemberships <= 1) {
-      throw new BadRequestException('You must belong to at least one company — create or join another before deleting this one.');
+      throw new BadRequestException(
+        'You must belong to at least one company — create or join another before deleting this one.',
+      );
     }
 
-    const affectedMemberships = await this.prisma.membership.findMany({ where: { organizationId } });
+    const affectedMemberships = await this.prisma.membership.findMany({
+      where: { organizationId },
+    });
     await this.notifications.pushOnly(
       affectedMemberships.map((m) => m.userId),
-      { title: 'Your company was deleted', body: `${organization.name} has been permanently deleted by its Owner.` },
+      {
+        title: 'Your company was deleted',
+        body: `${organization.name} has been permanently deleted by its Owner.`,
+      },
     );
 
-    const documents = await this.prisma.document.findMany({ where: { organizationId } });
+    const documents = await this.prisma.document.findMany({
+      where: { organizationId },
+    });
     for (const doc of documents) {
-      await deleteCompanyDocument(configService, doc.cloudinaryPublicId, doc.cloudinaryResourceType as 'image' | 'raw');
+      await deleteCompanyDocument(
+        configService,
+        doc.cloudinaryPublicId,
+        doc.cloudinaryResourceType as 'image' | 'raw',
+      );
     }
 
     await Promise.all([

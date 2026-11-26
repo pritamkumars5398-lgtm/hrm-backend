@@ -22,13 +22,19 @@ export class JwtAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
-    const cookieToken = (request.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+    const cookieToken = (
+      request.cookies as Record<string, string> | undefined
+    )?.[AUTH_COOKIE];
     const authHeader = request.headers.authorization;
     const bearerToken =
       typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
         ? authHeader.slice(7).trim()
         : undefined;
-    const token = bearerToken || cookieToken;
+    const queryToken =
+      typeof request.query?.token === 'string'
+        ? request.query.token.trim()
+        : undefined;
+    const token = bearerToken || cookieToken || queryToken;
 
     if (!token) {
       throw new UnauthorizedException('Not signed in.');
@@ -39,7 +45,9 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     } catch {
       // Expired or tampered-with — same answer either way.
-      throw new UnauthorizedException('Your session has expired. Please sign in again.');
+      throw new UnauthorizedException(
+        'Your session has expired. Please sign in again.',
+      );
     }
   }
 }

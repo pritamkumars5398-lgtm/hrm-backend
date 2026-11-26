@@ -37,7 +37,11 @@ describe('Audit Logs Pagination (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -49,34 +53,71 @@ describe('Audit Logs Pagination (e2e)', () => {
     await prisma.membership.deleteMany({});
     await prisma.auditLog.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     // Create seed users
     await prisma.user.createMany({
       data: [
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-tenant-b', email: 'ownerb@demo.com', name: 'Tenant B Owner', avatarInitials: 'TB', passwordHash },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-tenant-b',
+          email: 'ownerb@demo.com',
+          name: 'Tenant B Owner',
+          avatarInitials: 'TB',
+          passwordHash,
+        },
       ],
     });
 
     // Create organizations
     await prisma.organization.createMany({
       data: [
-        { id: 'org-alderway', name: 'Alderway Labs', address: '4 Wharf Road, London', industry: 'Software & Technology', ownerId: 'usr-2' },
-        { id: 'org-tenant-b', name: 'Tenant B Labs', address: '99 Analytical Way', industry: 'Healthcare', ownerId: 'usr-tenant-b' },
+        {
+          id: 'org-alderway',
+          name: 'Alderway Labs',
+          address: '4 Wharf Road, London',
+          industry: 'Software & Technology',
+          ownerId: 'usr-2',
+        },
+        {
+          id: 'org-tenant-b',
+          name: 'Tenant B Labs',
+          address: '99 Analytical Way',
+          industry: 'Healthcare',
+          ownerId: 'usr-tenant-b',
+        },
       ],
     });
 
     // Create memberships
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-tenant-b', userId: 'usr-tenant-b', organizationId: 'org-tenant-b', jobTitle: 'Owner B', permissions: ['*'] },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-tenant-b',
+          userId: 'usr-tenant-b',
+          organizationId: 'org-tenant-b',
+          jobTitle: 'Owner B',
+          permissions: ['*'],
+        },
       ],
     });
 
     // Seed 10 audit logs for Org A with unique timestamps
-    const logsA = [];
+    const logsA: any[] = [];
     for (let i = 1; i <= 10; i++) {
       const date = new Date('2026-08-18T10:00:00.000Z');
       date.setSeconds(date.getSeconds() - i); // Ensure deterministic, distinct timestamps
@@ -95,7 +136,7 @@ describe('Audit Logs Pagination (e2e)', () => {
     await prisma.auditLog.createMany({ data: logsA });
 
     // Seed 5 audit logs for Org B
-    const logsB = [];
+    const logsB: any[] = [];
     for (let i = 1; i <= 5; i++) {
       const date = new Date('2026-08-18T10:00:00.000Z');
       date.setSeconds(date.getSeconds() - i);

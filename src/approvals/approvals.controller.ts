@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  UseGuards,
+} from '@nestjs/common';
 import { ApprovalsService } from './approvals.service';
 import { DecideApprovalDto } from './dto/approvals.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -21,7 +29,10 @@ export class ApprovalsController {
   @Get('pending')
   async listPending(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.approvalsService.listPending(membership.organizationId, membership.permissions);
+    return this.approvalsService.listPending(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Patch(':id/decide')
@@ -31,6 +42,12 @@ export class ApprovalsController {
     @Body() dto: DecideApprovalDto,
   ) {
     const membership = requireMembership(m);
-    return this.approvalsService.decideApproval(id, membership.organizationId, membership.permissions, membership.userId, dto);
+    return this.approvalsService.decideApproval(
+      id,
+      membership.organizationId,
+      membership.permissions,
+      membership.userId,
+      dto,
+    );
   }
 }

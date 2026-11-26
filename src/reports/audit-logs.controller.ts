@@ -1,7 +1,10 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
 import type { Membership } from '../users/user.entity';
 import { paginate } from '../common/pagination';
@@ -31,8 +34,10 @@ export class AuditLogsController {
     const where: any = { organizationId: membership.organizationId };
 
     if (resource) where.resource = { contains: resource, mode: 'insensitive' };
-    if (result && (result === 'ALLOW' || result === 'DENY')) where.result = result;
-    if (userEmail) where.userEmail = { contains: userEmail, mode: 'insensitive' };
+    if (result && (result === 'ALLOW' || result === 'DENY'))
+      where.result = result;
+    if (userEmail)
+      where.userEmail = { contains: userEmail, mode: 'insensitive' };
     if (from || to) {
       where.timestamp = {};
       if (from) where.timestamp.gte = new Date(from);

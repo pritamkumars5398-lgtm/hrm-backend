@@ -19,51 +19,127 @@ function getApp(configService: ConfigService): App | null {
   const clientEmail = configService.get<string>('FIREBASE_CLIENT_EMAIL');
   // .env stores literal `\n` escapes inside the quoted PEM block — real
   // newlines would break the .env file format, so they're unescaped here.
-  const privateKey = configService.get<string>('FIREBASE_PRIVATE_KEY')?.replace(/\\n/g, '\n');
+  const privateKey = configService
+    .get<string>('FIREBASE_PRIVATE_KEY')
+    ?.replace(/\\n/g, '\n');
 
   if (!projectId || !clientEmail || !privateKey) {
-    logger.warn('Firebase Admin credentials are not configured — push notifications are disabled (in-app notifications still work).');
+    logger.warn(
+      'Firebase Admin credentials are not configured — push notifications are disabled (in-app notifications still work).',
+    );
     app = null;
     return app;
   }
 
   try {
-    app = getApps()[0] ?? initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
+    app =
+      getApps()[0] ??
+      initializeApp({
+        credential: cert({ projectId, clientEmail, privateKey }),
+      });
   } catch (error) {
-    logger.error('Failed to initialize Firebase Admin — push notifications are disabled.', error instanceof Error ? error.message : String(error));
+    logger.error(
+      'Failed to initialize Firebase Admin — push notifications are disabled.',
+      error instanceof Error ? error.message : String(error),
+    );
     app = null;
   }
 
   return app;
 }
 
+export type PushResult = {
+  successCount: number;
+  failureCount: number;
+  deadTokens: string[];
+};
+
 /**
- * Best-effort push to every token a user has registered. Never throws —
- * a dead/expired token or a missing Firebase config must not block the
- * in-app notification (already persisted by the time this runs) from
- * having been created successfully.
+ * Best-effort push to registered FCM tokens.
+ * Sends in chunks of at most 500 tokens (Firebase multicast limit), with retry & backoff.
+ * Returns dead/expired tokens so caller can prune them automatically.
  */
 export async function sendPushToTokens(
   configService: ConfigService,
   tokens: string[],
   notification: { title: string; body: string },
   data?: Record<string, string>,
-): Promise<void> {
-  if (tokens.length === 0) return;
-  const firebaseApp = getApp(configService);
-  if (!firebaseApp) return;
+): Promise<PushResult> {
+  const resultSummary: PushResult = {
+    successCount: 0,
+    failureCount: 0,
+    deadTokens: [],
+  };
 
-  try {
-    const messaging = getMessaging(firebaseApp);
-    const result = await (messaging as any).sendEachForMulticast({
-      tokens,
-      notification,
-      data,
-    });
-    if (result.failureCount > 0) {
-      logger.warn(`${result.failureCount} of ${tokens.length} push token(s) failed to deliver.`);
+  const validTokens = Array.from(
+    new Set(tokens.filter((t) => t && t.trim().length > 10)),
+  );
+  if (validTokens.length === 0) return resultSummary;
+
+  const firebaseApp = getApp(configService);
+  if (!firebaseApp) return resultSummary;
+
+  const messaging = getMessaging(firebaseApp);
+  const CHUNK_SIZE = 500;
+
+  for (let i = 0; i < validTokens.length; i += CHUNK_SIZE) {
+    const chunk = validTokens.slice(i, i + CHUNK_SIZE);
+    let attempts = 0;
+    const maxAttempts = 2;
+    let success = false;
+
+    while (attempts < maxAttempts && !success) {
+      attempts++;
+      try {
+        const response = await (messaging as any).sendEachForMulticast({
+          tokens: chunk,
+          notification,
+          data: data
+            ? Object.fromEntries(
+                Object.entries(data).map(([k, v]) => [k, String(v)]),
+              )
+            : undefined,
+        });
+
+        resultSummary.successCount += response.successCount;
+        resultSummary.failureCount += response.failureCount;
+
+        if (response.responses && Array.isArray(response.responses)) {
+          response.responses.forEach((res: any, idx: number) => {
+            if (!res.success && res.error) {
+              const code = res.error.code || '';
+              const msg = res.error.message || '';
+              if (
+                code.includes('registration-token-not-registered') ||
+                code.includes('invalid-registration-token') ||
+                code.includes('invalid-argument') ||
+                msg.toLowerCase().includes('not registered')
+              ) {
+                resultSummary.deadTokens.push(chunk[idx]);
+              }
+            }
+          });
+        }
+
+        if (response.failureCount > 0) {
+          logger.warn(
+            `${response.failureCount} of ${chunk.length} push token(s) failed in batch.`,
+          );
+        }
+        success = true;
+      } catch (error) {
+        logger.error(
+          `Batch push attempt ${attempts} failed.`,
+          error instanceof Error ? error.message : String(error),
+        );
+        if (attempts < maxAttempts) {
+          await new Promise((res) => setTimeout(res, 500 * attempts));
+        } else {
+          resultSummary.failureCount += chunk.length;
+        }
+      }
     }
-  } catch (error) {
-    logger.error('Push send failed.', error instanceof Error ? error.message : String(error));
   }
+
+  return resultSummary;
 }

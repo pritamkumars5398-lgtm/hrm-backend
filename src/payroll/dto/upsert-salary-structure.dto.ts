@@ -24,6 +24,8 @@ export class UpsertSalaryStructureDto {
   // not just "two digits" — a client sending "2026-13-01" should 400, not
   // silently sort ahead of every real December revision.
   @IsString()
-  @Matches(/^\d{4}-(0[1-9]|1[0-2])-01$/, { message: 'effectiveFrom must be the 1st of a month (YYYY-MM-01).' })
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])-01$/, {
+    message: 'effectiveFrom must be the 1st of a month (YYYY-MM-01).',
+  })
   effectiveFrom!: string;
 }

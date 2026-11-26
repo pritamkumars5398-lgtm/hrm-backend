@@ -19,7 +19,10 @@ import { DocumentsService, type DocumentsData } from './documents.service';
 import { UploadDocumentDto } from './dto/upload-document.dto';
 import type { DocumentCategory, PublicDocument } from './document.entity';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PermissionsGuard, RequirePermission } from '../common/permissions.guard';
+import {
+  PermissionsGuard,
+  RequirePermission,
+} from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
 import type { Membership } from '../users/user.entity';
 
@@ -52,7 +55,10 @@ export class DocumentsController {
     @Query('search') search?: string,
     @Query('category') category?: DocumentCategory | 'ALL',
   ): Promise<DocumentsData> {
-    return this.documentsService.get(membership.organizationId, { search, category });
+    return this.documentsService.get(membership.organizationId, {
+      search,
+      category,
+    });
   }
 
   @Post()
@@ -72,10 +78,18 @@ export class DocumentsController {
     @Body() dto: UploadDocumentDto,
   ): Promise<PublicDocument> {
     if (!file) {
-      throw new BadRequestException('Choose a PDF, DOCX or XLSX file under 10MB.');
+      throw new BadRequestException(
+        'Choose a PDF, DOCX or XLSX file under 10MB.',
+      );
     }
 
-    return this.documentsService.upload(this.configService, membership.organizationId, membership.userId, file, dto);
+    return this.documentsService.upload(
+      this.configService,
+      membership.organizationId,
+      membership.userId,
+      file,
+      dto,
+    );
   }
 
   @Delete(':id')
@@ -85,7 +99,11 @@ export class DocumentsController {
     @CurrentMembership() membership: Membership,
     @Param('id') id: string,
   ): Promise<{ ok: true }> {
-    await this.documentsService.remove(this.configService, id, membership.organizationId);
+    await this.documentsService.remove(
+      this.configService,
+      id,
+      membership.organizationId,
+    );
     return { ok: true };
   }
 }

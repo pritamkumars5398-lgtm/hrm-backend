@@ -16,8 +16,15 @@ function cookieOptions(isProduction: boolean): CookieOptions {
   };
 }
 
-export function setAuthCookie(res: Response, token: string, isProduction: boolean): void {
-  res.cookie(AUTH_COOKIE, token, { ...cookieOptions(isProduction), maxAge: SEVEN_DAYS_MS });
+export function setAuthCookie(
+  res: Response,
+  token: string,
+  isProduction: boolean,
+): void {
+  res.cookie(AUTH_COOKIE, token, {
+    ...cookieOptions(isProduction),
+    maxAge: SEVEN_DAYS_MS,
+  });
 }
 
 /** Must clear with the same attributes it was set with, or the browser keeps it. */

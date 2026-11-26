@@ -1,7 +1,12 @@
 export type LeaveType = 'ANNUAL' | 'SICK' | 'PERSONAL' | 'UNPAID';
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
-export const LEAVE_TYPES: LeaveType[] = ['ANNUAL', 'SICK', 'PERSONAL', 'UNPAID'];
+export const LEAVE_TYPES: LeaveType[] = [
+  'ANNUAL',
+  'SICK',
+  'PERSONAL',
+  'UNPAID',
+];
 
 /** Fallback used until a company sets its own policy (§ leave policy). Unpaid
  *  has no cap — it is never shown as configurable. */
@@ -83,7 +88,9 @@ export type PublicLeaveData = {
 export function daysBetween(start: string, end: string): number {
   const from = new Date(`${start}T00:00:00`);
   const to = new Date(`${end}T00:00:00`);
-  const diff = Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000));
+  const diff = Math.round(
+    (to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000),
+  );
   return diff + 1;
 }
 
@@ -108,7 +115,10 @@ export function toPublicRequest(
   decidedByName: string | null,
 ): PublicLeaveRequest {
   const name = `${employee.firstName} ${employee.lastName}`.trim();
-  const initials = ((employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')).toUpperCase() || '?';
+  const initials =
+    (
+      (employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')
+    ).toUpperCase() || '?';
 
   return {
     id: record.id,
@@ -128,6 +138,8 @@ export function toPublicRequest(
     status: record.status as LeaveStatus,
     requestedAt: record.requestedAt.toISOString().slice(0, 10),
     decidedBy: decidedByName,
-    decidedAt: record.decidedAt ? record.decidedAt.toISOString().slice(0, 10) : null,
+    decidedAt: record.decidedAt
+      ? record.decidedAt.toISOString().slice(0, 10)
+      : null,
   };
 }

@@ -38,7 +38,11 @@ describe('Timesheets Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -51,13 +55,32 @@ describe('Timesheets Module (e2e)', () => {
     await prisma.employee.deleteMany({});
     await prisma.timesheet.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -73,9 +96,27 @@ describe('Timesheets Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'timesheets.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: ['employees.*', 'timesheets.manage'],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: ['attendance.view', 'leave.view'],
+        },
       ],
     });
 
@@ -130,8 +171,20 @@ describe('Timesheets Module (e2e)', () => {
         .send({
           weekStartDate: '2026-08-03',
           rows: [
-            { client: 'Acme Corp', project: 'Enterprise Portal', task: 'Frontend Coding', hours: [8, 8, 8, 8, 8, 0, 0], isBillable: true },
-            { client: 'Internal', project: 'HRMS SaaS Integration', task: 'Database sync', hours: [0, 0, 1, 0, 0, 0, 0], isBillable: false },
+            {
+              client: 'Acme Corp',
+              project: 'Enterprise Portal',
+              task: 'Frontend Coding',
+              hours: [8, 8, 8, 8, 8, 0, 0],
+              isBillable: true,
+            },
+            {
+              client: 'Internal',
+              project: 'HRMS SaaS Integration',
+              task: 'Database sync',
+              hours: [0, 0, 1, 0, 0, 0, 0],
+              isBillable: false,
+            },
           ],
         })
         .expect(201);
@@ -208,7 +261,13 @@ describe('Timesheets Module (e2e)', () => {
         .send({
           weekStartDate: '2026-08-03',
           rows: [
-            { client: 'Acme Corp', project: 'Enterprise Portal', task: 'Frontend Coding', hours: [25, 8, 8, 8, 8, 0, 0], isBillable: true },
+            {
+              client: 'Acme Corp',
+              project: 'Enterprise Portal',
+              task: 'Frontend Coding',
+              hours: [25, 8, 8, 8, 8, 0, 0],
+              isBillable: true,
+            },
           ],
         })
         .expect(400);
@@ -222,7 +281,13 @@ describe('Timesheets Module (e2e)', () => {
         .send({
           weekStartDate: '2026-08-03',
           rows: [
-            { client: 'Acme Corp', project: 'Enterprise Portal', task: 'Frontend Coding', hours: [8, 8, 8], isBillable: true },
+            {
+              client: 'Acme Corp',
+              project: 'Enterprise Portal',
+              task: 'Frontend Coding',
+              hours: [8, 8, 8],
+              isBillable: true,
+            },
           ],
         })
         .expect(400);
@@ -245,7 +310,13 @@ describe('Timesheets Module (e2e)', () => {
         .send({
           weekStartDate: '2026-08-03',
           rows: [
-            { client: 'Acme Corp', project: 'Enterprise Portal', task: 'Frontend Coding', hours: [8, 8, 8, 8, 8, 0, 0], isBillable: true },
+            {
+              client: 'Acme Corp',
+              project: 'Enterprise Portal',
+              task: 'Frontend Coding',
+              hours: [8, 8, 8, 8, 8, 0, 0],
+              isBillable: true,
+            },
           ],
         })
         .expect(403);
@@ -264,7 +335,11 @@ describe('Timesheets Module (e2e)', () => {
 
       // Verify notification was sent to employee usr-4 on approval
       const notifications = await prisma.notification.findMany({
-        where: { userId: 'usr-4', organizationId: 'org-alderway', title: 'Timesheet Approved' },
+        where: {
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          title: 'Timesheet Approved',
+        },
       });
       expect(notifications.length).toBeGreaterThanOrEqual(1);
       expect(notifications[0].title).toBe('Timesheet Approved');

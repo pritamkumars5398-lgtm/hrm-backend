@@ -1,4 +1,13 @@
-import { IsEmail, IsIn, IsOptional, IsString, MinLength, ValidateIf, IsNumber, IsArray } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  MinLength,
+  ValidateIf,
+  IsNumber,
+  IsArray,
+} from 'class-validator';
 import { INDUSTRIES } from '../organization.entity';
 
 export class UpdateOrganizationDto {
@@ -13,7 +22,7 @@ export class UpdateOrganizationDto {
   address?: string;
 
   @IsOptional()
-  @IsIn(INDUSTRIES as unknown as string[], { message: 'Choose an industry.' })
+  @IsIn(INDUSTRIES, { message: 'Choose an industry.' })
   industry?: string;
 
   // '' clears it (no notification email configured). Validated as a real email
@@ -41,7 +50,6 @@ export class UpdateOrganizationDto {
   attendanceHolidays?: string[];
 }
 
-
 export class CreateOrganizationDto {
   @IsString()
   @MinLength(2, { message: 'That name looks too short.' })
@@ -51,7 +59,7 @@ export class CreateOrganizationDto {
   @MinLength(3, { message: 'Enter your company address.' })
   address!: string;
 
-  @IsIn(INDUSTRIES as unknown as string[], { message: 'Choose an industry.' })
+  @IsIn(INDUSTRIES, { message: 'Choose an industry.' })
   industry!: string;
 
   /** Carried over from the wizard's Personal Details step. */

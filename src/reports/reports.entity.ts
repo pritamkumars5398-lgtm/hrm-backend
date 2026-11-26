@@ -39,16 +39,26 @@ export function toCsv(data: ReportsData): string {
   lines.push(`${csvField('Headcount (active)')},${data.activeCount}`);
   lines.push(`${csvField('Headcount (on record)')},${data.headcount}`);
   lines.push(`${csvField('Attrition rate %')},${data.attritionRate}`);
-  lines.push(`${csvField('Attendance rate % (this month)')},${data.avgAttendance}`);
-  lines.push(`${csvField('Leave days taken (approved)')},${data.leaveDaysTaken}`);
+  lines.push(
+    `${csvField('Attendance rate % (this month)')},${data.avgAttendance}`,
+  );
+  lines.push(
+    `${csvField('Leave days taken (approved)')},${data.leaveDaysTaken}`,
+  );
   if (data.payrollCost !== null) {
-    lines.push(`${csvField('Payroll cost (gross, this month)')},${data.payrollCost}`);
+    lines.push(
+      `${csvField('Payroll cost (gross, this month)')},${data.payrollCost}`,
+    );
   }
   if (data.expenseTotal !== undefined) {
-    lines.push(`${csvField('Expense total (approved/reimbursed)')},${data.expenseTotal}`);
+    lines.push(
+      `${csvField('Expense total (approved/reimbursed)')},${data.expenseTotal}`,
+    );
   }
   if (data.travelCount !== undefined) {
-    lines.push(`${csvField('Travel requests (approved/booked)')},${data.travelCount}`);
+    lines.push(
+      `${csvField('Travel requests (approved/booked)')},${data.travelCount}`,
+    );
   }
   if (data.openTicketsCount !== undefined) {
     lines.push(`${csvField('Open helpdesk tickets')},${data.openTicketsCount}`);

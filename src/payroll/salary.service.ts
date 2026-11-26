@@ -1,7 +1,16 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { structureForMonth, toPublicSalaryStructure, type PublicSalaryStructure } from './salary.entity';
+import {
+  structureForMonth,
+  toPublicSalaryStructure,
+  type PublicSalaryStructure,
+} from './salary.entity';
 import type { UpsertSalaryStructureDto } from './dto/upsert-salary-structure.dto';
 import { writeAuditLog } from '../common/audit-log';
 
@@ -28,7 +37,11 @@ function canView(permissions: string[]): boolean {
 }
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('payroll.manage') || permissions.includes('payroll.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('payroll.manage') ||
+    permissions.includes('payroll.*')
+  );
 }
 
 @Injectable()
@@ -56,12 +69,20 @@ export class SalaryService {
   }
 
   /** One row per active employee in the company, with whatever structure applies this month. */
-  async listCompany(organizationId: string, permissions: string[]): Promise<CompanySalaryRow[]> {
+  async listCompany(
+    organizationId: string,
+    permissions: string[],
+  ): Promise<CompanySalaryRow[]> {
     if (!canView(permissions)) {
-      throw new ForbiddenException('You do not have permission to view salary data.');
+      throw new ForbiddenException(
+        'You do not have permission to view salary data.',
+      );
     }
     const employees = (
-      await this.prisma.employee.findMany({ where: { organizationId }, orderBy: { createdAt: 'asc' } })
+      await this.prisma.employee.findMany({
+        where: { organizationId },
+        orderBy: { createdAt: 'asc' },
+      })
     ).filter((e) => !e.deletedAt);
 
     if (employees.length === 0) return [];
@@ -85,7 +106,8 @@ export class SalaryService {
       return {
         employeeId: e.id,
         employeeName: `${e.firstName} ${e.lastName}`.trim(),
-        avatarInitials: ((e.firstName[0] ?? '') + (e.lastName[0] ?? '')).toUpperCase() || '?',
+        avatarInitials:
+          ((e.firstName[0] ?? '') + (e.lastName[0] ?? '')).toUpperCase() || '?',
         department: e.department,
         designation: e.jobTitle,
         current: current ? toPublicSalaryStructure(current) : null,
@@ -94,9 +116,15 @@ export class SalaryService {
   }
 
   /** Full revision history for one employee, newest first. */
-  async history(employeeId: string, organizationId: string, permissions: string[]): Promise<PublicSalaryStructure[]> {
+  async history(
+    employeeId: string,
+    organizationId: string,
+    permissions: string[],
+  ): Promise<PublicSalaryStructure[]> {
     if (!canView(permissions)) {
-      throw new ForbiddenException('You do not have permission to view salary data.');
+      throw new ForbiddenException(
+        'You do not have permission to view salary data.',
+      );
     }
     await this.requireEmployeeAnyStatus(employeeId, organizationId);
 
@@ -120,7 +148,9 @@ export class SalaryService {
     dto: UpsertSalaryStructureDto,
   ): Promise<PublicSalaryStructure> {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage salary data.');
+      throw new ForbiddenException(
+        'You do not have permission to manage salary data.',
+      );
     }
     await this.requireActiveEmployee(employeeId, organizationId);
 
@@ -129,7 +159,12 @@ export class SalaryService {
     }
 
     const existing = await this.prisma.salaryStructure.findUnique({
-      where: { employeeId_effectiveFrom: { employeeId, effectiveFrom: dto.effectiveFrom } },
+      where: {
+        employeeId_effectiveFrom: {
+          employeeId,
+          effectiveFrom: dto.effectiveFrom,
+        },
+      },
     });
 
     const data = {
@@ -139,7 +174,10 @@ export class SalaryService {
     };
 
     const record = existing
-      ? await this.prisma.salaryStructure.update({ where: { id: existing.id }, data })
+      ? await this.prisma.salaryStructure.update({
+          where: { id: existing.id },
+          data,
+        })
       : await this.prisma.salaryStructure.create({
           data: {
             id: `sal-${randomUUID().slice(0, 8)}`,

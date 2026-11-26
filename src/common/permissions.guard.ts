@@ -1,10 +1,46 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException, ForbiddenException, BadRequestException, SetMetadata, Logger } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+  ForbiddenException,
+  BadRequestException,
+  SetMetadata,
+  Logger,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'node:crypto';
+import { hasFeature } from '../superadmin/helpers/subscription-helpers';
 
 export const PERMISSIONS_KEY = 'permissions';
-export const RequirePermission = (permission: string) => SetMetadata(PERMISSIONS_KEY, permission);
+export const RequirePermission = (permission: string) =>
+  SetMetadata(PERMISSIONS_KEY, permission);
+
+export const PLAN_FEATURE_KEY = 'plan_feature';
+export const RequirePlanFeature = (feature: string) =>
+  SetMetadata(PLAN_FEATURE_KEY, feature);
+
+const PERMISSION_TO_FEATURE: Record<string, string> = {
+  'performance.view': 'performance',
+  'performance.manage': 'performance',
+  'recruitment.view': 'recruitment_ats',
+  'recruitment.manage': 'recruitment_ats',
+  'expenses.view': 'expense_claims',
+  'expenses.manage': 'expense_claims',
+  'assets.view': 'asset_control',
+  'assets.manage': 'asset_control',
+  'lms.view': 'lms_academy',
+  'lms.manage': 'lms_academy',
+  'workflows.manage': 'workflow_engine',
+  'compliance.view': 'statutory_compliance',
+  'compliance.manage': 'statutory_compliance',
+  'ai-copilot.view': 'ai_copilot',
+  'forms.view': 'form_builder',
+  'forms.manage': 'form_builder',
+  'communication.view': 'chat_whatsapp',
+  'communication.manage': 'chat_whatsapp',
+};
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -18,7 +54,7 @@ export class PermissionsGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const handler = context.getHandler();
-    
+
     // ==========================================
     // STEP 1: USER LOGIN / GOOGLE IDENTITY AUTH
     // ==========================================
@@ -30,16 +66,23 @@ export class PermissionsGuard implements CanActivate {
     // ==========================================
     // STEP 2: VERIFY PASSWORD / SSO / MFA
     // ==========================================
-    // JWT signature validation occurred in JwtAuthGuard. 
+    // JWT signature validation occurred in JwtAuthGuard.
     // If google login was used, sub starts with 'goog' or the email is associated with OAuth.
-    const isGoogleSSO = jwtUser.email?.endsWith('@gmail.com') || false; 
+    const isGoogleSSO = jwtUser.email?.endsWith('@gmail.com') || false;
 
     // ==========================================
     // STEP 3: IDENTITY VERIFIED
     // ==========================================
     // The request identity is verified. Proceeding to load profiles.
 
-    const organizationId = request.headers['x-workspace-id'] as string | undefined;
+    const queryOrgId =
+      typeof request.query?.workspaceId === 'string'
+        ? request.query.workspaceId
+        : typeof request.query?.orgId === 'string'
+          ? request.query.orgId
+          : undefined;
+    const organizationId =
+      (request.headers['x-workspace-id'] as string | undefined) || queryOrgId;
 
     // ==========================================
     // STEP 4: LOAD USER PROFILE METADATA
@@ -106,7 +149,9 @@ export class PermissionsGuard implements CanActivate {
           ],
           customAttributes: {
             employmentType: employee?.employmentType || 'Full-time',
-            startDate: employee?.startDate ? employee.startDate.toISOString() : null,
+            startDate: employee?.startDate
+              ? employee.startDate.toISOString()
+              : null,
             googleSSO: isGoogleSSO,
           },
           licenses: licenseTier,
@@ -124,11 +169,72 @@ export class PermissionsGuard implements CanActivate {
     }
 
     // ==========================================
+    // STEP 4.5: PLAN & SUBSCRIPTION ENFORCEMENT
+    // ==========================================
+    if (userProfile?.organization) {
+      const org = userProfile.organization;
+
+      // 0. Account suspended check (returns machine-readable code for mobile/web)
+      if (org.status === 'suspended') {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'ACCOUNT_SUSPENDED',
+          message:
+            'Your organization account has been suspended by the platform administrator. Please contact support.',
+        });
+      }
+
+      // 1. Expired past grace => Read-Only workspace mode
+      if (
+        org.status === 'expired' &&
+        request.method !== 'GET' &&
+        request.method !== 'HEAD' &&
+        request.method !== 'OPTIONS'
+      ) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'SUBSCRIPTION_EXPIRED',
+          message:
+            'Your subscription has expired. Workspace is in read-only mode. Please renew your subscription to resume editing.',
+        });
+      }
+
+      // 2. Plan feature lock check
+      const explicitFeature = this.reflector.getAllAndOverride<
+        string | undefined
+      >(PLAN_FEATURE_KEY, [handler, context.getClass()]);
+
+      const requiredPermission = this.reflector.getAllAndOverride<
+        string | undefined
+      >(PERMISSIONS_KEY, [handler, context.getClass()]);
+
+      const featureToCheck =
+        explicitFeature ||
+        (requiredPermission
+          ? PERMISSION_TO_FEATURE[requiredPermission]
+          : undefined);
+
+      if (featureToCheck) {
+        const allowed = hasFeature(org, featureToCheck);
+        if (!allowed) {
+          throw new ForbiddenException({
+            statusCode: 403,
+            error: 'Forbidden',
+            code: 'PLAN_FEATURE_LOCKED',
+            message: `The ${featureToCheck} module is not included in your current subscription plan. Upgrade to Gold or Platinum to unlock.`,
+          });
+        }
+      }
+    }
+
+    // ==========================================
     // STEP 5: USER REQUESTS RESOURCE & LOAD METADATA
     // ==========================================
     const path = request.path;
     const params = request.params;
-    let resourceMetadata = {
+    const resourceMetadata = {
       resourceType: 'System',
       resourceOwner: 'System',
       sharingSettings: 'RESTRICTED',
@@ -143,27 +249,43 @@ export class PermissionsGuard implements CanActivate {
       if (path.includes('/employees') && params.id) {
         resourceMetadata.resourceType = 'Employee';
         resourceId = params.id;
-        resourceData = await this.prisma.employee.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.employee.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.userId;
           resourceMetadata.sharingSettings = 'DEPARTMENT_PRIVATE';
-          resourceMetadata.labels = [resourceData.department, resourceData.jobTitle];
-          resourceMetadata.status = resourceData.deletedAt ? 'INACTIVE' : 'ACTIVE';
+          resourceMetadata.labels = [
+            resourceData.department,
+            resourceData.jobTitle,
+          ];
+          resourceMetadata.status = resourceData.deletedAt
+            ? 'INACTIVE'
+            : 'ACTIVE';
         }
       } else if (path.includes('/employees') && params.employeeId) {
         resourceMetadata.resourceType = 'Employee';
         resourceId = params.employeeId;
-        resourceData = await this.prisma.employee.findUnique({ where: { id: params.employeeId } });
+        resourceData = await this.prisma.employee.findUnique({
+          where: { id: params.employeeId },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.userId;
           resourceMetadata.sharingSettings = 'DEPARTMENT_PRIVATE';
-          resourceMetadata.labels = [resourceData.department, resourceData.jobTitle];
-          resourceMetadata.status = resourceData.deletedAt ? 'INACTIVE' : 'ACTIVE';
+          resourceMetadata.labels = [
+            resourceData.department,
+            resourceData.jobTitle,
+          ];
+          resourceMetadata.status = resourceData.deletedAt
+            ? 'INACTIVE'
+            : 'ACTIVE';
         }
       } else if (path.includes('/leave') && params.id) {
         resourceMetadata.resourceType = 'LeaveRequest';
         resourceId = params.id;
-        resourceData = await this.prisma.leaveRequest.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.leaveRequest.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.employeeId;
           resourceMetadata.sharingSettings = 'APPROVAL_LOCKED';
@@ -173,7 +295,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/payroll') && params.id) {
         resourceMetadata.resourceType = 'Payslip';
         resourceId = params.id;
-        resourceData = await this.prisma.payslip.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.payslip.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.employeeId;
           resourceMetadata.sharingSettings = 'CONFIDENTIAL';
@@ -183,7 +307,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/forms') && params.id) {
         resourceMetadata.resourceType = 'FormDefinition';
         resourceId = params.id;
-        resourceData = await this.prisma.formDefinition.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.formDefinition.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = 'Organization';
           resourceMetadata.sharingSettings = 'ORGANIZATION_SHARED';
@@ -193,7 +319,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/compliance/obligations') && params.id) {
         resourceMetadata.resourceType = 'ComplianceObligation';
         resourceId = params.id;
-        resourceData = await this.prisma.complianceObligation.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.complianceObligation.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.targetId;
           resourceMetadata.sharingSettings = 'CONFIDENTIAL';
@@ -202,7 +330,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/compliance/tasks') && params.id) {
         resourceMetadata.resourceType = 'ComplianceTask';
         resourceId = params.id;
-        resourceData = await this.prisma.complianceTask.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.complianceTask.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.assignedToId;
           resourceMetadata.sharingSettings = 'RESTRICTED';
@@ -211,7 +341,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/compliance/violations') && params.id) {
         resourceMetadata.resourceType = 'ComplianceViolation';
         resourceId = params.id;
-        resourceData = await this.prisma.complianceViolation.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.complianceViolation.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.targetId;
           resourceMetadata.sharingSettings = 'CONFIDENTIAL';
@@ -220,7 +352,9 @@ export class PermissionsGuard implements CanActivate {
       } else if (path.includes('/compliance/exceptions') && params.id) {
         resourceMetadata.resourceType = 'ComplianceException';
         resourceId = params.id;
-        resourceData = await this.prisma.complianceException.findUnique({ where: { id: params.id } });
+        resourceData = await this.prisma.complianceException.findUnique({
+          where: { id: params.id },
+        });
         if (resourceData) {
           resourceMetadata.resourceOwner = resourceData.requestedById;
           resourceMetadata.sharingSettings = 'APPROVAL_LOCKED';
@@ -234,13 +368,20 @@ export class PermissionsGuard implements CanActivate {
     // ==========================================
     // STEP 6: LOAD ORGANIZATION POLICIES
     // ==========================================
-    const requiredPermission = this.reflector.get<string>(PERMISSIONS_KEY, handler);
+    const requiredPermission = this.reflector.get<string>(
+      PERMISSIONS_KEY,
+      handler,
+    );
     const method = request.method;
     let action = 'READ';
     if (method === 'POST') action = 'CREATE';
     if (method === 'PUT' || method === 'PATCH') action = 'UPDATE';
     if (method === 'DELETE') action = 'DELETE';
-    if (path.includes('/decide') || path.includes('/approve') || path.includes('/reject')) {
+    if (
+      path.includes('/decide') ||
+      path.includes('/approve') ||
+      path.includes('/reject')
+    ) {
       action = 'DECIDE';
     }
 
@@ -275,7 +416,9 @@ export class PermissionsGuard implements CanActivate {
           membershipPermissions.includes(requiredPermission);
 
         const namespace = requiredPermission.split('.')[0];
-        const hasNamespacePermission = membershipPermissions.includes(`${namespace}.*`);
+        const hasNamespacePermission = membershipPermissions.includes(
+          `${namespace}.*`,
+        );
 
         if (hasDirectPermission || hasNamespacePermission) {
           isAllowed = true;
@@ -285,39 +428,93 @@ export class PermissionsGuard implements CanActivate {
           const myEmployeeRecord = userProfile.employee;
 
           if (resourceMetadata.resourceType === 'Employee' && resourceData) {
-            if (resourceData.userId === jwtUser.sub && (action === 'READ' || action === 'UPDATE')) {
+            if (
+              resourceData.userId === jwtUser.sub &&
+              (action === 'READ' || action === 'UPDATE')
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User owns this employee profile.';
+              policyDetails =
+                'ABAC Policy Evaluator: User owns this employee profile.';
             }
-          } else if (resourceMetadata.resourceType === 'LeaveRequest' && resourceData) {
-            if (myEmployeeRecord && resourceData.employeeId === myEmployeeRecord.id && action === 'READ') {
+          } else if (
+            resourceMetadata.resourceType === 'LeaveRequest' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.employeeId === myEmployeeRecord.id &&
+              action === 'READ'
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User is the creator of this leave request.';
+              policyDetails =
+                'ABAC Policy Evaluator: User is the creator of this leave request.';
             }
-          } else if (resourceMetadata.resourceType === 'Payslip' && resourceData) {
-            if (myEmployeeRecord && resourceData.employeeId === myEmployeeRecord.id && action === 'READ') {
+          } else if (
+            resourceMetadata.resourceType === 'Payslip' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.employeeId === myEmployeeRecord.id &&
+              action === 'READ'
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User is the owner of this payslip.';
+              policyDetails =
+                'ABAC Policy Evaluator: User is the owner of this payslip.';
             }
-          } else if (resourceMetadata.resourceType === 'ComplianceObligation' && resourceData) {
-            if (myEmployeeRecord && resourceData.targetType === 'EMPLOYEE' && resourceData.targetId === myEmployeeRecord.id && action === 'READ') {
+          } else if (
+            resourceMetadata.resourceType === 'ComplianceObligation' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.targetType === 'EMPLOYEE' &&
+              resourceData.targetId === myEmployeeRecord.id &&
+              action === 'READ'
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User is the target of this compliance obligation.';
+              policyDetails =
+                'ABAC Policy Evaluator: User is the target of this compliance obligation.';
             }
-          } else if (resourceMetadata.resourceType === 'ComplianceTask' && resourceData) {
-            if (myEmployeeRecord && resourceData.assignedToId === myEmployeeRecord.id && (action === 'READ' || action === 'UPDATE')) {
+          } else if (
+            resourceMetadata.resourceType === 'ComplianceTask' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.assignedToId === myEmployeeRecord.id &&
+              (action === 'READ' || action === 'UPDATE')
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User is assigned to this compliance task.';
+              policyDetails =
+                'ABAC Policy Evaluator: User is assigned to this compliance task.';
             }
-          } else if (resourceMetadata.resourceType === 'ComplianceViolation' && resourceData) {
-            if (myEmployeeRecord && resourceData.targetType === 'EMPLOYEE' && resourceData.targetId === myEmployeeRecord.id && action === 'READ') {
+          } else if (
+            resourceMetadata.resourceType === 'ComplianceViolation' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.targetType === 'EMPLOYEE' &&
+              resourceData.targetId === myEmployeeRecord.id &&
+              action === 'READ'
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User is the subject of this compliance violation.';
+              policyDetails =
+                'ABAC Policy Evaluator: User is the subject of this compliance violation.';
             }
-          } else if (resourceMetadata.resourceType === 'ComplianceException' && resourceData) {
-            if (myEmployeeRecord && resourceData.requestedById === myEmployeeRecord.id && (action === 'READ' || action === 'UPDATE')) {
+          } else if (
+            resourceMetadata.resourceType === 'ComplianceException' &&
+            resourceData
+          ) {
+            if (
+              myEmployeeRecord &&
+              resourceData.requestedById === myEmployeeRecord.id &&
+              (action === 'READ' || action === 'UPDATE')
+            ) {
               isAllowed = true;
-              policyDetails = 'ABAC Policy Evaluator: User requested this compliance exception.';
+              policyDetails =
+                'ABAC Policy Evaluator: User requested this compliance exception.';
             }
           }
 
@@ -340,21 +537,23 @@ export class PermissionsGuard implements CanActivate {
       policyDetails,
     };
 
-    void this.prisma.auditLog.create({
-      data: {
-        id: `aud-${randomUUID().slice(0, 8)}`,
-        organizationId: organizationId || null,
-        userId: jwtUser.sub,
-        userEmail,
-        action,
-        resource: resourceMetadata.resourceType,
-        resourceId,
-        result: isAllowed ? 'ALLOW' : 'DENY',
-        details: JSON.stringify(logDetails),
-      },
-    }).catch((err) => {
-      this.logger.error(`Failed to write audit log: ${err.message}`);
-    });
+    void this.prisma.auditLog
+      .create({
+        data: {
+          id: `aud-${randomUUID().slice(0, 8)}`,
+          organizationId: organizationId || null,
+          userId: jwtUser.sub,
+          userEmail,
+          action,
+          resource: resourceMetadata.resourceType,
+          resourceId,
+          result: isAllowed ? 'ALLOW' : 'DENY',
+          details: JSON.stringify(logDetails),
+        },
+      })
+      .catch((err) => {
+        this.logger.error(`Failed to write audit log: ${err.message}`);
+      });
 
     // ==========================================
     // STEP 9: EXECUTE ACTION / DENY ACCESS

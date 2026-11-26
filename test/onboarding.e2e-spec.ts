@@ -38,7 +38,11 @@ describe('Onboarding & Checklists (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -56,13 +60,32 @@ describe('Onboarding & Checklists (e2e)', () => {
     await prisma.onboarding.deleteMany({});
     await prisma.onboardingTask.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -78,9 +101,41 @@ describe('Onboarding & Checklists (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view', 'recruitment.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+            'recruitment.manage',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -184,7 +239,9 @@ describe('Onboarding & Checklists (e2e)', () => {
         .expect(200);
 
       // 4. Verify that Employee was created
-      const user = await prisma.user.findFirst({ where: { email: 'sarah.connor@cyberdyne.com' } });
+      const user = await prisma.user.findFirst({
+        where: { email: 'sarah.connor@cyberdyne.com' },
+      });
       expect(user).toBeDefined();
 
       const employee = await prisma.employee.findFirst({
@@ -206,7 +263,9 @@ describe('Onboarding & Checklists (e2e)', () => {
         where: { onboardingId: onboarding!.id },
       });
       expect(tasks.length).toBe(4);
-      expect(tasks.map((t) => t.category).sort()).toEqual(['EMPLOYEE', 'HR', 'IT', 'MANAGER'].sort());
+      expect(tasks.map((t) => t.category).sort()).toEqual(
+        ['EMPLOYEE', 'HR', 'IT', 'MANAGER'].sort(),
+      );
     });
 
     it('returns lists of onboarding checklists scoped by ABAC permissions', async () => {
@@ -267,7 +326,7 @@ describe('Onboarding & Checklists (e2e)', () => {
 
     it('allows HR to complete onboarding tasks and check checklist progress', async () => {
       const tasks = await prisma.onboardingTask.findMany({});
-      
+
       // Mark 3 tasks completed
       for (let i = 0; i < 3; i++) {
         await request(server())
@@ -283,7 +342,7 @@ describe('Onboarding & Checklists (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      
+
       // Progress calculation: 3 out of 5 tasks completed = 60%
       expect(hrRes.body.records[0].checklistProgress).toBe(60);
     });
@@ -297,7 +356,9 @@ describe('Onboarding & Checklists (e2e)', () => {
     });
 
     it('finalizes onboarding once all tasks are completed', async () => {
-      const pending = await prisma.onboardingTask.findMany({ where: { status: 'PENDING' } });
+      const pending = await prisma.onboardingTask.findMany({
+        where: { status: 'PENDING' },
+      });
       for (const task of pending) {
         await request(server())
           .patch(`/onboarding/tasks/${task.id}`)
@@ -314,7 +375,9 @@ describe('Onboarding & Checklists (e2e)', () => {
         .expect(201);
 
       // Verify onboarding status is COMPLETED
-      const onboarding = await prisma.onboarding.findUnique({ where: { employeeId: newEmployeeId } });
+      const onboarding = await prisma.onboarding.findUnique({
+        where: { employeeId: newEmployeeId },
+      });
       expect(onboarding!.status).toBe('COMPLETED');
 
       // Verify audit logs exist

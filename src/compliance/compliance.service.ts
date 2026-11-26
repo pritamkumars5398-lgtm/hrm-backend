@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, BadRequestException, Inject, forwardRef } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -33,7 +39,9 @@ export class ComplianceService {
       where: { organizationId, code: dto.code },
     });
     if (existing) {
-      throw new BadRequestException(`Framework with code "${dto.code}" already exists in this organization.`);
+      throw new BadRequestException(
+        `Framework with code "${dto.code}" already exists in this organization.`,
+      );
     }
 
     return this.prisma.complianceFramework.create({
@@ -68,7 +76,9 @@ export class ComplianceService {
       where: { organizationId, code: dto.code },
     });
     if (existing) {
-      throw new BadRequestException(`Requirement with code "${dto.code}" already exists in this organization.`);
+      throw new BadRequestException(
+        `Requirement with code "${dto.code}" already exists in this organization.`,
+      );
     }
 
     const requirement = await this.prisma.complianceRequirement.create({
@@ -112,33 +122,49 @@ export class ComplianceService {
   async runApplicabilityScan(organizationId: string) {
     const [allEmployees, requirements] = await Promise.all([
       this.prisma.employee.findMany({ where: { organizationId } }),
-      this.prisma.complianceRequirement.findMany({ where: { organizationId, status: 'ACTIVE' } }),
+      this.prisma.complianceRequirement.findMany({
+        where: { organizationId, status: 'ACTIVE' },
+      }),
     ]);
 
-    const employees = allEmployees.filter(e => !e.deletedAt);
+    const employees = allEmployees.filter((e) => !e.deletedAt);
 
     for (const employee of employees) {
       await this.evalApplicability(employee.id, organizationId, requirements);
     }
   }
 
-  async evalApplicability(employeeId: string, organizationId: string, preloadedRequirements?: any[]) {
-    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
+  async evalApplicability(
+    employeeId: string,
+    organizationId: string,
+    preloadedRequirements?: any[],
+  ) {
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
     if (!employee || employee.deletedAt) return;
 
-    const requirements = preloadedRequirements ?? await this.prisma.complianceRequirement.findMany({
-      where: { organizationId, status: 'ACTIVE' },
-    });
+    const requirements =
+      preloadedRequirements ??
+      (await this.prisma.complianceRequirement.findMany({
+        where: { organizationId, status: 'ACTIVE' },
+      }));
 
     for (const req of requirements) {
       let applies = true;
       try {
         const rules = JSON.parse(req.applicabilityRules || '{}');
-        
+
         // Simple criteria matching: location, department, employmentType, status
-        if (rules.location && employee.workLocation !== rules.location) applies = false;
-        if (rules.department && employee.department !== rules.department) applies = false;
-        if (rules.employmentType && employee.employmentType !== rules.employmentType) applies = false;
+        if (rules.location && employee.workLocation !== rules.location)
+          applies = false;
+        if (rules.department && employee.department !== rules.department)
+          applies = false;
+        if (
+          rules.employmentType &&
+          employee.employmentType !== rules.employmentType
+        )
+          applies = false;
       } catch {
         // Fallback: If JSON is invalid, assume requirement applies to all
       }
@@ -173,10 +199,14 @@ export class ComplianceService {
   }
 
   async recalculateStatus(obligationId: string, organizationId: string) {
-    const obligation = await this.prisma.complianceObligation.findUnique({ where: { id: obligationId } });
+    const obligation = await this.prisma.complianceObligation.findUnique({
+      where: { id: obligationId },
+    });
     if (!obligation) return;
 
-    const requirement = await this.prisma.complianceRequirement.findUnique({ where: { id: obligation.requirementId } });
+    const requirement = await this.prisma.complianceRequirement.findUnique({
+      where: { id: obligation.requirementId },
+    });
     if (!requirement) return;
 
     // 1. Check Approved Exceptions (Waivers)
@@ -188,10 +218,18 @@ export class ComplianceService {
     });
 
     const currentDateStr = new Date().toISOString().split('T')[0];
-    if (activeException && currentDateStr >= activeException.startDate && currentDateStr <= activeException.endDate) {
+    if (
+      activeException &&
+      currentDateStr >= activeException.startDate &&
+      currentDateStr <= activeException.endDate
+    ) {
       await this.prisma.complianceObligation.update({
         where: { id: obligationId },
-        data: { status: 'WAIVED', complianceScore: 100, lastEvaluatedAt: new Date() },
+        data: {
+          status: 'WAIVED',
+          complianceScore: 100,
+          lastEvaluatedAt: new Date(),
+        },
       });
       return;
     }
@@ -200,7 +238,9 @@ export class ComplianceService {
     let score = 0;
 
     // 2. Evaluate status by category
-    const employee = await this.prisma.employee.findUnique({ where: { id: obligation.targetId } });
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: obligation.targetId },
+    });
     if (!employee) return;
 
     switch (requirement.category) {
@@ -213,7 +253,12 @@ export class ComplianceService {
             OR: [
               { name: { contains: requirement.code, mode: 'insensitive' } },
               { name: { contains: requirement.name, mode: 'insensitive' } },
-              { description: { contains: requirement.code, mode: 'insensitive' } },
+              {
+                description: {
+                  contains: requirement.code,
+                  mode: 'insensitive',
+                },
+              },
               { category: 'Compliance' },
             ],
           },
@@ -234,7 +279,12 @@ export class ComplianceService {
               if (currentDateStr > doc.expiryDate) {
                 calculatedStatus = 'EXPIRED';
                 score = 0;
-                await this.triggerViolation(organizationId, obligationId, 'EXPIRED_DOCUMENT', `Required document "${requirement.name}" has expired (expired on ${doc.expiryDate}).`);
+                await this.triggerViolation(
+                  organizationId,
+                  obligationId,
+                  'EXPIRED_DOCUMENT',
+                  `Required document "${requirement.name}" has expired (expired on ${doc.expiryDate}).`,
+                );
               } else if (this.isExpiringSoon(doc.expiryDate, 30)) {
                 calculatedStatus = 'EXPIRING_SOON';
                 score = 80;
@@ -252,7 +302,12 @@ export class ComplianceService {
           if (obligation.dueDate && currentDateStr > obligation.dueDate) {
             calculatedStatus = 'OVERDUE';
             score = 0;
-            await this.triggerViolation(organizationId, obligationId, 'MISSING_DOCUMENT', `Required document "${requirement.name}" is overdue.`);
+            await this.triggerViolation(
+              organizationId,
+              obligationId,
+              'MISSING_DOCUMENT',
+              `Required document "${requirement.name}" is overdue.`,
+            );
           } else {
             calculatedStatus = 'PENDING';
             score = 0;
@@ -277,7 +332,12 @@ export class ComplianceService {
           if (obligation.dueDate && currentDateStr > obligation.dueDate) {
             calculatedStatus = 'OVERDUE';
             score = 0;
-            await this.triggerViolation(organizationId, obligationId, 'POLICY_UNACKNOWLEDGED', `Policy acknowledgement for "${requirement.name}" is overdue.`);
+            await this.triggerViolation(
+              organizationId,
+              obligationId,
+              'POLICY_UNACKNOWLEDGED',
+              `Policy acknowledgement for "${requirement.name}" is overdue.`,
+            );
           } else {
             calculatedStatus = 'PENDING';
             score = 0;
@@ -295,14 +355,22 @@ export class ComplianceService {
           },
         });
 
-        if (assignment && (assignment.status === 'COMPLETED' || assignment.progress === 100)) {
+        if (
+          assignment &&
+          (assignment.status === 'COMPLETED' || assignment.progress === 100)
+        ) {
           calculatedStatus = 'COMPLIANT';
           score = 100;
         } else {
           if (obligation.dueDate && currentDateStr > obligation.dueDate) {
             calculatedStatus = 'OVERDUE';
             score = 0;
-            await this.triggerViolation(organizationId, obligationId, 'TRAINING_OVERDUE', `Mandatory training course "${requirement.name}" is overdue.`);
+            await this.triggerViolation(
+              organizationId,
+              obligationId,
+              'TRAINING_OVERDUE',
+              `Mandatory training course "${requirement.name}" is overdue.`,
+            );
           } else {
             calculatedStatus = assignment ? 'IN_PROGRESS' : 'PENDING';
             score = assignment ? assignment.progress : 0;
@@ -322,9 +390,16 @@ export class ComplianceService {
             score = 100;
           } else {
             calculatedStatus = 'IN_PROGRESS';
-            const tasks = await this.prisma.onboardingTask.findMany({ where: { onboardingId: onboarding.id } });
-            const completedCount = tasks.filter(t => t.status === 'COMPLETED').length;
-            score = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+            const tasks = await this.prisma.onboardingTask.findMany({
+              where: { onboardingId: onboarding.id },
+            });
+            const completedCount = tasks.filter(
+              (t) => t.status === 'COMPLETED',
+            ).length;
+            score =
+              tasks.length > 0
+                ? Math.round((completedCount / tasks.length) * 100)
+                : 0;
           }
         } else {
           calculatedStatus = 'PENDING';
@@ -337,7 +412,9 @@ export class ComplianceService {
         // Evaluate late count in the last 30 days
         const last30Days = new Date();
         last30Days.setDate(last30Days.getDate() - 30);
-        const orgSettings = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+        const orgSettings = await this.prisma.organization.findUnique({
+          where: { id: organizationId },
+        });
         const lateThreshold = orgSettings?.attendanceLateThreshold || '09:30';
 
         const punches = await this.prisma.attendanceRecord.findMany({
@@ -349,9 +426,12 @@ export class ComplianceService {
         });
 
         let lateCount = 0;
-        punches.forEach(p => {
+        punches.forEach((p) => {
           if (p.checkIn) {
-            const checkInTime = p.checkIn.toISOString().split('T')[1].substring(0, 5); // HH:MM
+            const checkInTime = p.checkIn
+              .toISOString()
+              .split('T')[1]
+              .substring(0, 5); // HH:MM
             if (checkInTime > lateThreshold) {
               lateCount++;
             }
@@ -361,7 +441,12 @@ export class ComplianceService {
         if (lateCount > 5) {
           calculatedStatus = 'NON_COMPLIANT';
           score = 50;
-          await this.triggerViolation(organizationId, obligationId, 'EXCESSIVE_LATENESS', `Employee has breached late punch threshold ${lateCount} times in the last 30 days.`);
+          await this.triggerViolation(
+            organizationId,
+            obligationId,
+            'EXCESSIVE_LATENESS',
+            `Employee has breached late punch threshold ${lateCount} times in the last 30 days.`,
+          );
         } else {
           calculatedStatus = 'COMPLIANT';
           score = 100;
@@ -378,7 +463,11 @@ export class ComplianceService {
 
     await this.prisma.complianceObligation.update({
       where: { id: obligationId },
-      data: { status: calculatedStatus, complianceScore: score, lastEvaluatedAt: new Date() },
+      data: {
+        status: calculatedStatus,
+        complianceScore: score,
+        lastEvaluatedAt: new Date(),
+      },
     });
   }
 
@@ -386,13 +475,25 @@ export class ComplianceService {
   // 4. VIOLATIONS & EXCEPTIONS
   // ==========================================
 
-  async triggerViolation(organizationId: string, obligationId: string, type: string, description: string) {
+  async triggerViolation(
+    organizationId: string,
+    obligationId: string,
+    type: string,
+    description: string,
+  ) {
     const existing = await this.prisma.complianceViolation.findFirst({
-      where: { organizationId, obligationId, type, status: { in: ['OPEN', 'INVESTIGATING', 'ACTION_REQUIRED'] } },
+      where: {
+        organizationId,
+        obligationId,
+        type,
+        status: { in: ['OPEN', 'INVESTIGATING', 'ACTION_REQUIRED'] },
+      },
     });
     if (existing) return; // Already flagged
 
-    const obligation = await this.prisma.complianceObligation.findUnique({ where: { id: obligationId } });
+    const obligation = await this.prisma.complianceObligation.findUnique({
+      where: { id: obligationId },
+    });
     if (!obligation) return;
 
     await this.prisma.complianceViolation.create({
@@ -407,15 +508,27 @@ export class ComplianceService {
         description,
         detectedDate: new Date().toISOString().split('T')[0],
         status: 'OPEN',
-        historyJson: JSON.stringify([{ action: 'DETECTED', timestamp: new Date().toISOString(), details: description }]),
+        historyJson: JSON.stringify([
+          {
+            action: 'DETECTED',
+            timestamp: new Date().toISOString(),
+            details: description,
+          },
+        ]),
       },
     });
 
     // Notify Compliance Admins
-    const admins = await this.prisma.membership.findMany({ where: { organizationId } });
+    const admins = await this.prisma.membership.findMany({
+      where: { organizationId },
+    });
     const adminUserIds = admins
-      .filter(m => m.permissions.includes('*') || m.permissions.includes('compliance.manage'))
-      .map(m => m.userId);
+      .filter(
+        (m) =>
+          m.permissions.includes('*') ||
+          m.permissions.includes('compliance.manage'),
+      )
+      .map((m) => m.userId);
 
     if (adminUserIds.length) {
       await this.notifications.createForMany(adminUserIds, {
@@ -435,8 +548,15 @@ export class ComplianceService {
     });
   }
 
-  async updateViolation(id: string, organizationId: string, userId: string, dto: UpdateViolationDto) {
-    const violation = await this.prisma.complianceViolation.findUnique({ where: { id } });
+  async updateViolation(
+    id: string,
+    organizationId: string,
+    userId: string,
+    dto: UpdateViolationDto,
+  ) {
+    const violation = await this.prisma.complianceViolation.findUnique({
+      where: { id },
+    });
     if (!violation || violation.organizationId !== organizationId) {
       throw new NotFoundException('Violation not found.');
     }
@@ -468,8 +588,14 @@ export class ComplianceService {
     return updated;
   }
 
-  async requestException(organizationId: string, requesterUserId: string, dto: CreateExceptionDto) {
-    const obligation = await this.prisma.complianceObligation.findUnique({ where: { id: dto.obligationId } });
+  async requestException(
+    organizationId: string,
+    requesterUserId: string,
+    dto: CreateExceptionDto,
+  ) {
+    const obligation = await this.prisma.complianceObligation.findUnique({
+      where: { id: dto.obligationId },
+    });
     if (!obligation || obligation.organizationId !== organizationId) {
       throw new NotFoundException('Obligation not found.');
     }
@@ -512,7 +638,15 @@ export class ComplianceService {
   // 5. COMPLIANCE TASKS
   // ==========================================
 
-  async createTask(organizationId: string, obligationId: string | null, assignedToId: string, title: string, description: string, priority: string, dueDate: string) {
+  async createTask(
+    organizationId: string,
+    obligationId: string | null,
+    assignedToId: string,
+    title: string,
+    description: string,
+    priority: string,
+    dueDate: string,
+  ) {
     return this.prisma.complianceTask.create({
       data: {
         id: `tsk-${randomUUID().slice(0, 8)}`,
@@ -535,7 +669,12 @@ export class ComplianceService {
     });
   }
 
-  async updateTaskStatus(id: string, organizationId: string, status: string, evidenceUrl?: string) {
+  async updateTaskStatus(
+    id: string,
+    organizationId: string,
+    status: string,
+    evidenceUrl?: string,
+  ) {
     const task = await this.prisma.complianceTask.findUnique({ where: { id } });
     if (!task || task.organizationId !== organizationId) {
       throw new NotFoundException('Task not found.');
@@ -602,10 +741,19 @@ export class ComplianceService {
     ]);
 
     const total = obligations.length;
-    const compliant = obligations.filter(o => o.status === 'COMPLIANT' || o.status === 'WAIVED').length;
-    const nonCompliant = obligations.filter(o => o.status === 'NON_COMPLIANT' || o.status === 'EXPIRED').length;
-    const pending = obligations.filter(o => o.status === 'PENDING' || o.status === 'IN_PROGRESS' || o.status === 'UNDER_REVIEW').length;
-    const overdue = obligations.filter(o => o.status === 'OVERDUE').length;
+    const compliant = obligations.filter(
+      (o) => o.status === 'COMPLIANT' || o.status === 'WAIVED',
+    ).length;
+    const nonCompliant = obligations.filter(
+      (o) => o.status === 'NON_COMPLIANT' || o.status === 'EXPIRED',
+    ).length;
+    const pending = obligations.filter(
+      (o) =>
+        o.status === 'PENDING' ||
+        o.status === 'IN_PROGRESS' ||
+        o.status === 'UNDER_REVIEW',
+    ).length;
+    const overdue = obligations.filter((o) => o.status === 'OVERDUE').length;
 
     const healthScore = total > 0 ? Math.round((compliant / total) * 100) : 100;
 
@@ -616,9 +764,11 @@ export class ComplianceService {
       nonCompliantCount: nonCompliant,
       pendingCount: pending,
       overdueCount: overdue,
-      activeViolations: violations.filter(v => v.status !== 'RESOLVED' && v.status !== 'CLOSED').length,
+      activeViolations: violations.filter(
+        (v) => v.status !== 'RESOLVED' && v.status !== 'CLOSED',
+      ).length,
       riskLevel: risks.length > 0 ? risks[0].severity : 'LOW',
-      obligations: obligations.map(o => ({
+      obligations: obligations.map((o) => ({
         id: o.id,
         status: o.status,
         dueDate: o.dueDate,
@@ -648,7 +798,11 @@ export class ComplianceService {
     return diffDays > 0 && diffDays <= limitDays;
   }
 
-  async acknowledgePolicy(organizationId: string, employeeId: string, dto: AcknowledgePolicyDto) {
+  async acknowledgePolicy(
+    organizationId: string,
+    employeeId: string,
+    dto: AcknowledgePolicyDto,
+  ) {
     const existing = await this.prisma.policyAcknowledgement.findFirst({
       where: { employeeId, policyId: dto.policyId, version: dto.version },
     });
@@ -671,7 +825,9 @@ export class ComplianceService {
       where: { organizationId, targetId: employeeId },
     });
     for (const obl of obligations) {
-      const req = await this.prisma.complianceRequirement.findUnique({ where: { id: obl.requirementId } });
+      const req = await this.prisma.complianceRequirement.findUnique({
+        where: { id: obl.requirementId },
+      });
       if (req && req.category === 'POLICY' && req.code === dto.policyId) {
         await this.recalculateStatus(obl.id, organizationId);
       }
@@ -680,7 +836,12 @@ export class ComplianceService {
     return created;
   }
 
-  async updateCourseProgress(organizationId: string, employeeId: string, courseId: string, dto: UpdateCourseProgressDto) {
+  async updateCourseProgress(
+    organizationId: string,
+    employeeId: string,
+    courseId: string,
+    dto: UpdateCourseProgressDto,
+  ) {
     const existing = await this.prisma.courseAssignment.findFirst({
       where: { employeeId, courseId },
     });
@@ -716,7 +877,9 @@ export class ComplianceService {
       where: { organizationId, targetId: employeeId },
     });
     for (const obl of obligations) {
-      const req = await this.prisma.complianceRequirement.findUnique({ where: { id: obl.requirementId } });
+      const req = await this.prisma.complianceRequirement.findUnique({
+        where: { id: obl.requirementId },
+      });
       if (req && req.category === 'TRAINING' && req.code === courseId) {
         await this.recalculateStatus(obl.id, organizationId);
       }
@@ -734,9 +897,9 @@ export class ComplianceService {
       where: { organizationId },
     });
 
-    const courseMap = new Map(courses.map(c => [c.id, c]));
+    const courseMap = new Map(courses.map((c) => [c.id, c]));
 
-    return assignments.map(a => {
+    return assignments.map((a) => {
       const course = courseMap.get(a.courseId);
       return {
         id: a.id,

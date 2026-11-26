@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../common/email.service';
 import type { Invite } from './invite.entity';
 import { writeAuditLog } from '../common/audit-log';
+import { withinLimit } from '../superadmin/helpers/subscription-helpers';
 
 type FinancialDetailsInput = {
   accName: string;
@@ -47,9 +49,14 @@ export class InvitesService {
     private readonly moduleRef: ModuleRef,
   ) {}
 
-  private async triggerComplianceScan(employeeId: string, organizationId: string) {
+  private async triggerComplianceScan(
+    employeeId: string,
+    organizationId: string,
+  ) {
     try {
-      const complianceService = this.moduleRef.get(ComplianceService, { strict: false });
+      const complianceService = this.moduleRef.get(ComplianceService, {
+        strict: false,
+      });
       await complianceService.evalApplicability(employeeId, organizationId);
     } catch (err) {
       console.error('Failed to trigger compliance scan in invites:', err);
@@ -57,7 +64,9 @@ export class InvitesService {
   }
 
   private linkFor(token: string): string {
-    const origin = (this.configService.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173')
+    const origin = (
+      this.configService.get<string>('CORS_ORIGINS') ?? 'http://localhost:5173'
+    )
       .split(',')[0]
       .trim();
     return `${origin}/login`;
@@ -99,11 +108,37 @@ export class InvitesService {
   }): Promise<{ invite: Invite; tempPassword: string | null }> {
     const email = params.email.trim().toLowerCase();
 
+    // Plan Limit Enforcement: Check active employee capacity
+    const [org, currentEmpCount] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: params.organizationId },
+      }),
+      this.prisma.employee.count({
+        where: { organizationId: params.organizationId, deletedAt: null },
+      }),
+    ]);
+
+    const limitCheck = withinLimit(org, 'employeeLimit', currentEmpCount);
+    if (!limitCheck.allowed) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        code: 'PLAN_LIMIT_REACHED',
+        message: `Employee limit of ${limitCheck.limit} reached for your plan (${org?.plan || 'silver'}). Please upgrade your subscription to add more employees.`,
+      });
+    }
+
     const outstanding = await this.prisma.invite.findFirst({
-      where: { organizationId: params.organizationId, email, status: 'PENDING' },
+      where: {
+        organizationId: params.organizationId,
+        email,
+        status: 'PENDING',
+      },
     });
     if (outstanding) {
-      throw new ConflictException('There is already a pending invite for that email in this company.');
+      throw new ConflictException(
+        'There is already a pending invite for that email in this company.',
+      );
     }
 
     let user = await this.usersService.findByEmail(email);
@@ -119,7 +154,9 @@ export class InvitesService {
         where: { userId: user.id, organizationId: params.organizationId },
       });
       if (alreadyMember) {
-        throw new ConflictException('That person is already a member of this company.');
+        throw new ConflictException(
+          'That person is already a member of this company.',
+        );
       }
     }
 
@@ -127,7 +164,9 @@ export class InvitesService {
       // 1. Generate temp password
       tempPassword = randomBytes(4).toString('hex'); // 8 char hex
       // 2. Create User
-      const nameFallback = params.firstName ? `${params.firstName} ${params.lastName || ''}`.trim() : email.split('@')[0];
+      const nameFallback = params.firstName
+        ? `${params.firstName} ${params.lastName || ''}`.trim()
+        : email.split('@')[0];
       user = await this.usersService.create({
         email,
         password: tempPassword,
@@ -160,7 +199,7 @@ export class InvitesService {
     let targetEmployeeId = '';
     if (params.source === 'employee-management') {
       const existingEmployee = await this.prisma.employee.findFirst({
-        where: { userId: user.id, organizationId: params.organizationId }
+        where: { userId: user.id, organizationId: params.organizationId },
       });
 
       if (existingEmployee?.deletedAt) {
@@ -174,19 +213,26 @@ export class InvitesService {
             employeeId: params.employeeId || existingEmployee.employeeId || '',
             firstName: params.firstName || existingEmployee.firstName,
             lastName: params.lastName || existingEmployee.lastName,
-            contactNumber: params.contactNumber ?? existingEmployee.contactNumber,
+            contactNumber:
+              params.contactNumber ?? existingEmployee.contactNumber,
             homeAddress: params.homeAddress ?? existingEmployee.homeAddress,
             jobTitle: params.jobTitle || existingEmployee.jobTitle,
             department: params.department || existingEmployee.department,
-            startDate: params.startDate ? new Date(params.startDate) : existingEmployee.startDate,
-            employmentType: params.employmentType || existingEmployee.employmentType,
+            startDate: params.startDate
+              ? new Date(params.startDate)
+              : existingEmployee.startDate,
+            employmentType:
+              params.employmentType || existingEmployee.employmentType,
             workLocation: params.workLocation || existingEmployee.workLocation,
             photoUrl: params.photoUrl ?? existingEmployee.photoUrl,
             dob: params.dob ?? existingEmployee.dob,
             gender: params.gender ?? existingEmployee.gender,
           },
         });
-        await this.triggerComplianceScan(existingEmployee.id, params.organizationId);
+        await this.triggerComplianceScan(
+          existingEmployee.id,
+          params.organizationId,
+        );
       } else if (!existingEmployee) {
         const newEmp = await this.prisma.employee.create({
           data: {
@@ -195,20 +241,29 @@ export class InvitesService {
             organizationId: params.organizationId,
             employeeId: params.employeeId || '',
             firstName: params.firstName || user.name.split(' ')[0] || '',
-            lastName: params.lastName || user.name.split(' ').slice(1).join(' ') || '',
+            lastName:
+              params.lastName || user.name.split(' ').slice(1).join(' ') || '',
             contactNumber: params.contactNumber || '',
             homeAddress: params.homeAddress || '',
             jobTitle: params.jobTitle || '',
             department: params.department || '',
-            startDate: params.startDate ? new Date(params.startDate) : new Date(),
+            startDate: params.startDate
+              ? new Date(params.startDate)
+              : new Date(),
             employmentType: params.employmentType || '',
             workLocation: params.workLocation || '',
             photoUrl: params.photoUrl || null,
             dob: params.dob || null,
             gender: params.gender || null,
-            ...(params.financialDetails ? { financialDetails: params.financialDetails } : {}),
-            ...(params.educationDetails?.length ? { educationDetails: params.educationDetails } : {}),
-            ...(params.familyDetails?.length ? { familyDetails: params.familyDetails } : {}),
+            ...(params.financialDetails
+              ? { financialDetails: params.financialDetails }
+              : {}),
+            ...(params.educationDetails?.length
+              ? { educationDetails: params.educationDetails }
+              : {}),
+            ...(params.familyDetails?.length
+              ? { familyDetails: params.familyDetails }
+              : {}),
           },
         });
         targetEmployeeId = newEmp.id;
@@ -257,14 +312,26 @@ export class InvitesService {
     await this.notifications.create({
       userId: user.id,
       organizationId: params.organizationId,
-      title: params.source === 'employee-management' ? 'You were added as an employee' : 'You were added to the team',
-      body: params.jobTitle ? `Welcome aboard as ${params.jobTitle}.` : 'Welcome aboard.',
+      title:
+        params.source === 'employee-management'
+          ? 'You were added as an employee'
+          : 'You were added to the team',
+      body: params.jobTitle
+        ? `Welcome aboard as ${params.jobTitle}.`
+        : 'Welcome aboard.',
       kind: 'employee',
     });
 
     // 6. Send invite email
-    const nameFallback = params.firstName ? `${params.firstName} ${params.lastName || ''}`.trim() : user.name;
-    void this.emailService.sendInvite(email, nameFallback, this.linkFor(invite.token), tempPassword);
+    const nameFallback = params.firstName
+      ? `${params.firstName} ${params.lastName || ''}`.trim()
+      : user.name;
+    void this.emailService.sendInvite(
+      email,
+      nameFallback,
+      this.linkFor(invite.token),
+      tempPassword,
+    );
 
     return { invite, tempPassword };
   }
@@ -278,7 +345,9 @@ export class InvitesService {
 
   /** Scoped by org: one company must never be able to touch another's invite. */
   private async findOwned(id: string, organizationId: string): Promise<Invite> {
-    const invite = (await this.prisma.invite.findUnique({ where: { id } })) as Invite | null;
+    const invite = (await this.prisma.invite.findUnique({
+      where: { id },
+    })) as Invite | null;
 
     if (!invite || invite.organizationId !== organizationId) {
       throw new NotFoundException('Invite not found.');
@@ -286,7 +355,11 @@ export class InvitesService {
     return invite;
   }
 
-  async revoke(id: string, organizationId: string, callerUserId: string): Promise<Invite> {
+  async revoke(
+    id: string,
+    organizationId: string,
+    callerUserId: string,
+  ): Promise<Invite> {
     const invite = await this.findOwned(id, organizationId);
 
     if (invite.status === 'ACCEPTED') {
@@ -312,7 +385,11 @@ export class InvitesService {
   }
 
   /** Issues a fresh token and expiry — the old link stops working. */
-  async resend(id: string, organizationId: string, callerUserId: string): Promise<Invite> {
+  async resend(
+    id: string,
+    organizationId: string,
+    callerUserId: string,
+  ): Promise<Invite> {
     const invite = await this.findOwned(id, organizationId);
 
     if (invite.status === 'ACCEPTED') {
@@ -342,7 +419,12 @@ export class InvitesService {
     });
 
     // Send invite email (tempPassword is null for resends)
-    void this.emailService.sendInvite(updated.email, updated.email.split('@')[0], this.linkFor(updated.token), null);
+    void this.emailService.sendInvite(
+      updated.email,
+      updated.email.split('@')[0],
+      this.linkFor(updated.token),
+      null,
+    );
 
     return updated;
   }

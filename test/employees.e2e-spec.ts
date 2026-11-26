@@ -38,7 +38,11 @@ describe('Employees Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -58,13 +62,32 @@ describe('Employees Module (e2e)', () => {
     await prisma.document.deleteMany({});
     await prisma.auditLog.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -80,9 +103,40 @@ describe('Employees Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -173,7 +227,9 @@ describe('Employees Module (e2e)', () => {
       expect(res.body.invite.email).toBe('newhire@demo.com');
 
       // Verify the employee was created
-      const emp = await prisma.employee.findFirst({ where: { employeeId: 'EMP-999' } });
+      const emp = await prisma.employee.findFirst({
+        where: { employeeId: 'EMP-999' },
+      });
       expect(emp).toBeDefined();
       expect(emp?.firstName).toBe('John');
 
@@ -190,25 +246,84 @@ describe('Employees Module (e2e)', () => {
     beforeAll(async () => {
       // Seed sub-resource tables for emp-4
       await prisma.appraisalCycle.create({
-        data: { id: 'cycle-1', organizationId: 'org-alderway', name: 'Q3 2026', status: 'OPEN', startDate: '2026-07-01', endDate: '2026-09-30' },
+        data: {
+          id: 'cycle-1',
+          organizationId: 'org-alderway',
+          name: 'Q3 2026',
+          status: 'OPEN',
+          startDate: '2026-07-01',
+          endDate: '2026-09-30',
+        },
       });
       await prisma.goal.create({
-        data: { id: 'goal-1', organizationId: 'org-alderway', employeeId: 'emp-4', cycleId: 'cycle-1', title: 'Complete Tasks', progress: 50, dueOn: '2026-09-30' },
+        data: {
+          id: 'goal-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          cycleId: 'cycle-1',
+          title: 'Complete Tasks',
+          progress: 50,
+          dueOn: '2026-09-30',
+        },
       });
       await prisma.review.create({
-        data: { id: 'rev-1', organizationId: 'org-alderway', employeeId: 'emp-4', cycleId: 'cycle-1', rating: 4, summary: 'Good job', reviewerUserId: 'usr-1' },
+        data: {
+          id: 'rev-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          cycleId: 'cycle-1',
+          rating: 4,
+          summary: 'Good job',
+          reviewerUserId: 'usr-1',
+        },
       });
       await prisma.attendanceRecord.create({
-        data: { id: 'att-1', organizationId: 'org-alderway', employeeId: 'emp-4', date: '2026-08-01', checkIn: new Date(), checkOut: new Date() },
+        data: {
+          id: 'att-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          date: '2026-08-01',
+          checkIn: new Date(),
+          checkOut: new Date(),
+        },
       });
       await prisma.leaveRequest.create({
-        data: { id: 'lv-1', organizationId: 'org-alderway', employeeId: 'emp-4', type: 'CASUAL', startDate: '2026-08-10', endDate: '2026-08-11', reason: 'Vacation', status: 'APPROVED', days: 2 },
+        data: {
+          id: 'lv-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          type: 'CASUAL',
+          startDate: '2026-08-10',
+          endDate: '2026-08-11',
+          reason: 'Vacation',
+          status: 'APPROVED',
+          days: 2,
+        },
       });
       await prisma.payslip.create({
-        data: { id: 'ps-1', organizationId: 'org-alderway', employeeId: 'emp-4', month: '2026-07', status: 'FINALIZED' },
+        data: {
+          id: 'ps-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          month: '2026-07',
+          status: 'FINALIZED',
+        },
       });
       await prisma.document.create({
-        data: { id: 'doc-1', organizationId: 'org-alderway', employeeId: 'emp-4', name: 'ID.pdf', description: 'ID Proof', category: 'Compliance', fileType: 'PDF', sizeKb: 200, cloudinaryPublicId: 'x', cloudinaryResourceType: 'raw', cloudinaryUrl: 'http://cloudinary/id.pdf', uploadedByUserId: 'usr-1' },
+        data: {
+          id: 'doc-1',
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          name: 'ID.pdf',
+          description: 'ID Proof',
+          category: 'Compliance',
+          fileType: 'PDF',
+          sizeKb: 200,
+          cloudinaryPublicId: 'x',
+          cloudinaryResourceType: 'raw',
+          cloudinaryUrl: 'http://cloudinary/id.pdf',
+          uploadedByUserId: 'usr-1',
+        },
       });
     });
 
@@ -302,7 +417,9 @@ describe('Employees Module (e2e)', () => {
         orderBy: { timestamp: 'desc' },
       });
       expect(log).not.toBeNull();
-      expect(JSON.parse(log?.details || '{}').updatedFields).toContain('firstName');
+      expect(JSON.parse(log?.details || '{}').updatedFields).toContain(
+        'firstName',
+      );
     });
 
     it('soft deletes (deactivates) employee and logs a DELETE audit trail', async () => {
@@ -323,7 +440,9 @@ describe('Employees Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      expect(activeList.body.find((e: any) => e.id === 'emp-4')).toBeUndefined();
+      expect(
+        activeList.body.find((e: any) => e.id === 'emp-4'),
+      ).toBeUndefined();
 
       // Verify they show in INACTIVE list
       const inactiveList = await request(server())
@@ -331,10 +450,14 @@ describe('Employees Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      expect(inactiveList.body.find((e: any) => e.id === 'emp-4')).toBeDefined();
+      expect(
+        inactiveList.body.find((e: any) => e.id === 'emp-4'),
+      ).toBeDefined();
 
       // Verify child resources are STILL intact (deactivation safety)
-      const attendances = await prisma.attendanceRecord.findMany({ where: { employeeId: 'emp-4' } });
+      const attendances = await prisma.attendanceRecord.findMany({
+        where: { employeeId: 'emp-4' },
+      });
       expect(attendances.length).toBe(1);
 
       // Verify Audit Log
@@ -407,9 +530,14 @@ describe('Employees Module (e2e)', () => {
 
       const cursor = page1.body.pagination.nextCursor;
 
-      const decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+      const decoded = JSON.parse(
+        Buffer.from(cursor, 'base64url').toString('utf8'),
+      );
       decoded.organizationId = 'org-hacker-space';
-      const tamperedCursor = Buffer.from(JSON.stringify(decoded), 'utf8').toString('base64url');
+      const tamperedCursor = Buffer.from(
+        JSON.stringify(decoded),
+        'utf8',
+      ).toString('base64url');
 
       await request(server())
         .get('/employees')

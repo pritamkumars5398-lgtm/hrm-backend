@@ -1,8 +1,21 @@
-import { Body, Controller, Get, HttpCode, Post, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
-import { ChangePasswordDto, GoogleSignInDto, LoginDto, SignupDto } from './dto/auth.dto';
+import {
+  ChangePasswordDto,
+  GoogleSignInDto,
+  LoginDto,
+  SignupDto,
+} from './dto/auth.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { CurrentUser } from '../common/current-user.decorator';
 import { clearAuthCookie, setAuthCookie } from '../common/auth-cookie';
@@ -67,7 +80,11 @@ export class AuthController {
     @CurrentUser() payload: JwtPayload,
     @Body() dto: ChangePasswordDto,
   ): Promise<{ ok: true }> {
-    await this.authService.changePassword(payload.sub, dto.currentPassword, dto.newPassword);
+    await this.authService.changePassword(
+      payload.sub,
+      dto.currentPassword,
+      dto.newPassword,
+    );
     return { ok: true };
   }
 

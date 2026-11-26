@@ -1,4 +1,13 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreateFrameworkDto {
   @IsString()
@@ -47,8 +56,23 @@ export class CreateRequirementDto {
   description?: string;
 
   @IsString()
-  @IsIn(['DOCUMENT', 'POLICY', 'TRAINING', 'ATTENDANCE', 'LEAVE', 'PAYROLL', 'ONBOARDING'])
-  category!: 'DOCUMENT' | 'POLICY' | 'TRAINING' | 'ATTENDANCE' | 'LEAVE' | 'PAYROLL' | 'ONBOARDING';
+  @IsIn([
+    'DOCUMENT',
+    'POLICY',
+    'TRAINING',
+    'ATTENDANCE',
+    'LEAVE',
+    'PAYROLL',
+    'ONBOARDING',
+  ])
+  category!:
+    | 'DOCUMENT'
+    | 'POLICY'
+    | 'TRAINING'
+    | 'ATTENDANCE'
+    | 'LEAVE'
+    | 'PAYROLL'
+    | 'ONBOARDING';
 
   @IsBoolean()
   @IsOptional()
@@ -120,8 +144,21 @@ export class UpdateViolationDto {
 
   @IsString()
   @IsOptional()
-  @IsIn(['OPEN', 'INVESTIGATING', 'ACTION_REQUIRED', 'UNDER_REVIEW', 'RESOLVED', 'CLOSED'])
-  status?: 'OPEN' | 'INVESTIGATING' | 'ACTION_REQUIRED' | 'UNDER_REVIEW' | 'RESOLVED' | 'CLOSED';
+  @IsIn([
+    'OPEN',
+    'INVESTIGATING',
+    'ACTION_REQUIRED',
+    'UNDER_REVIEW',
+    'RESOLVED',
+    'CLOSED',
+  ])
+  status?:
+    | 'OPEN'
+    | 'INVESTIGATING'
+    | 'ACTION_REQUIRED'
+    | 'UNDER_REVIEW'
+    | 'RESOLVED'
+    | 'CLOSED';
 
   @IsString()
   @IsOptional()
@@ -192,8 +229,25 @@ export class CreateComplianceTaskDto {
 
 export class UpdateComplianceTaskStatusDto {
   @IsString()
-  @IsIn(['OPEN', 'IN_PROGRESS', 'PENDING_REVIEW', 'COMPLETED', 'OVERDUE', 'BLOCKED', 'REJECTED', 'CANCELLED'])
-  status!: 'OPEN' | 'IN_PROGRESS' | 'PENDING_REVIEW' | 'COMPLETED' | 'OVERDUE' | 'BLOCKED' | 'REJECTED' | 'CANCELLED';
+  @IsIn([
+    'OPEN',
+    'IN_PROGRESS',
+    'PENDING_REVIEW',
+    'COMPLETED',
+    'OVERDUE',
+    'BLOCKED',
+    'REJECTED',
+    'CANCELLED',
+  ])
+  status!:
+    | 'OPEN'
+    | 'IN_PROGRESS'
+    | 'PENDING_REVIEW'
+    | 'COMPLETED'
+    | 'OVERDUE'
+    | 'BLOCKED'
+    | 'REJECTED'
+    | 'CANCELLED';
 
   @IsString()
   @IsOptional()

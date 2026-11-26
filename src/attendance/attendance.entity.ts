@@ -1,7 +1,8 @@
 import type { LeaveType } from '../leave/leave.entity';
 import type { PunchMethod } from './dto/punch.dto';
 
-export type AttendanceStatus = 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'LEAVE' | 'WEEKEND' | 'HOLIDAY';
+export type AttendanceStatus =
+  'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | 'LEAVE' | 'WEEKEND' | 'HOLIDAY';
 
 export type PunchMeta = {
   method: PunchMethod | string | null;
@@ -109,14 +110,22 @@ export type PublicAttendanceMonth = {
 };
 
 /** Haversine distance in meters between two WGS-84 coordinates. */
-export function distanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+export function distanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371000;
   const dLat = toRad(lat2 - lat1);
   const dLon = toRad(lon2 - lon1);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return Math.round(R * c);
 }
@@ -153,7 +162,9 @@ export function deriveStatus(
 
   const minutesOfDay = checkIn.getHours() * 60 + checkIn.getMinutes();
   const late = minutesOfDay > lateCutoff;
-  const hours = checkOut ? Math.round(((checkOut.getTime() - checkIn.getTime()) / 3600000) * 10) / 10 : 0;
+  const hours = checkOut
+    ? Math.round(((checkOut.getTime() - checkIn.getTime()) / 3600000) * 10) / 10
+    : 0;
 
   if (checkOut && hours < halfDayHours) {
     return { status: 'HALF_DAY', hours };
@@ -188,17 +199,26 @@ export type RawAttendanceInput = {
   checkOutDistanceMeters?: number | null;
 };
 
-export function extractPunchMeta(raw: RawAttendanceInput | null | undefined, kind: 'in' | 'out'): PunchMeta | null {
+export function extractPunchMeta(
+  raw: RawAttendanceInput | null | undefined,
+  kind: 'in' | 'out',
+): PunchMeta | null {
   if (!raw) return null;
   const method = kind === 'in' ? raw.checkInMethod : raw.checkOutMethod;
   const lat = kind === 'in' ? raw.checkInLat : raw.checkOutLat;
   const lng = kind === 'in' ? raw.checkInLng : raw.checkOutLng;
   const accuracy = kind === 'in' ? raw.checkInAccuracy : raw.checkOutAccuracy;
   const address = kind === 'in' ? raw.checkInAddress : raw.checkOutAddress;
-  const selfieUrl = kind === 'in' ? raw.checkInSelfieUrl : raw.checkOutSelfieUrl;
-  const bio = kind === 'in' ? raw.checkInBiometricVerified : raw.checkOutBiometricVerified;
-  const geoStatus = kind === 'in' ? raw.checkInGeofenceStatus : raw.checkOutGeofenceStatus;
-  const dist = kind === 'in' ? raw.checkInDistanceMeters : raw.checkOutDistanceMeters;
+  const selfieUrl =
+    kind === 'in' ? raw.checkInSelfieUrl : raw.checkOutSelfieUrl;
+  const bio =
+    kind === 'in'
+      ? raw.checkInBiometricVerified
+      : raw.checkOutBiometricVerified;
+  const geoStatus =
+    kind === 'in' ? raw.checkInGeofenceStatus : raw.checkOutGeofenceStatus;
+  const dist =
+    kind === 'in' ? raw.checkInDistanceMeters : raw.checkOutDistanceMeters;
 
   if (!method && lat == null && !address && !selfieUrl && !bio && !geoStatus) {
     return null;
@@ -221,17 +241,24 @@ export function toPublicRecord(
   employee: { firstName: string; lastName: string; department: string },
   managerName: string | null,
   /** Approved leave covering this exact day, if any — takes priority over "no check-in = absent". */
-  onLeave?: boolean | { type: string; isHalfDay: boolean; period?: string | null } | null,
+  onLeave?:
+    | boolean
+    | { type: string; isHalfDay: boolean; period?: string | null }
+    | null,
   lateThresholdStr?: string | null,
   halfDayThreshold?: number | null,
   isWeekend?: boolean,
   isHoliday?: boolean,
 ): PublicAttendanceRecord {
   const name = `${employee.firstName} ${employee.lastName}`.trim();
-  const initials = ((employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')).toUpperCase() || '?';
+  const initials =
+    (
+      (employee.firstName[0] ?? '') + (employee.lastName[0] ?? '')
+    ).toUpperCase() || '?';
 
   const hasLeave = Boolean(onLeave);
-  const isLeaveHalfDay = typeof onLeave === 'object' && onLeave !== null && onLeave.isHalfDay;
+  const isLeaveHalfDay =
+    typeof onLeave === 'object' && onLeave !== null && onLeave.isHalfDay;
 
   if (!record.checkIn) {
     let status: AttendanceStatus = 'ABSENT';
@@ -257,7 +284,13 @@ export function toPublicRecord(
     };
   }
 
-  const { status, hours } = deriveStatus(record.checkIn, record.checkOut, lateThresholdStr, halfDayThreshold, isLeaveHalfDay);
+  const { status, hours } = deriveStatus(
+    record.checkIn,
+    record.checkOut,
+    lateThresholdStr,
+    halfDayThreshold,
+    isLeaveHalfDay,
+  );
 
   return {
     id: record.id,

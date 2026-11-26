@@ -41,7 +41,8 @@ export type PublicPayslip = {
 const pad = (n: number) => String(n).padStart(2, '0');
 // Local-date formatting, deliberately not toISOString() — that converts to UTC
 // first, which shifts the calendar day on any server not running in UTC+0.
-export const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 
 export function daysInMonth(month: string): number {
@@ -59,13 +60,24 @@ export function computeUnpaidDays(params: {
   month: string;
   startDate: Date;
   today: Date;
-  attendanceByDate: Map<string, { checkIn: Date | null; checkOut: Date | null }>;
+  attendanceByDate: Map<
+    string,
+    { checkIn: Date | null; checkOut: Date | null }
+  >;
   /** date -> leave request details, approved leave only. */
   leaveByDate: Map<string, { type: string; isHalfDay: boolean }>;
   halfDayThreshold?: number | null;
   holidays?: string[];
 }): number {
-  const { month, startDate, today, attendanceByDate, leaveByDate, halfDayThreshold, holidays = [] } = params;
+  const {
+    month,
+    startDate,
+    today,
+    attendanceByDate,
+    leaveByDate,
+    halfDayThreshold,
+    holidays = [],
+  } = params;
   const [year, mon] = month.split('-').map(Number) as [number, number];
   const total = daysInMonth(month);
   const todayISO = isoDate(today);
@@ -86,7 +98,13 @@ export function computeUnpaidDays(params: {
     const leave = leaveByDate.get(iso);
 
     if (record?.checkIn) {
-      const { status } = deriveStatus(record.checkIn, record.checkOut, null, halfDayThreshold, leave?.isHalfDay);
+      const { status } = deriveStatus(
+        record.checkIn,
+        record.checkOut,
+        null,
+        halfDayThreshold,
+        leave?.isHalfDay,
+      );
       if (status === 'HALF_DAY') {
         unpaid += 0.5;
       }
@@ -128,14 +146,28 @@ export function computeAmounts(params: {
   otherEarnings: number;
   incomeTax: number;
   otherDeduction: number;
-}): { lopDeduction: number; grossEarnings: number; totalDeductions: number; netSalary: number } {
+}): {
+  lopDeduction: number;
+  grossEarnings: number;
+  totalDeductions: number;
+  netSalary: number;
+} {
   const structureGross = params.basic + params.hra + params.otherAllowance;
-  const dailyRate = params.daysInMonth > 0 ? structureGross / params.daysInMonth : 0;
+  const dailyRate =
+    params.daysInMonth > 0 ? structureGross / params.daysInMonth : 0;
   const round2 = (n: number) => Math.round(n * 100) / 100;
 
   const lopDeduction = round2(dailyRate * params.unpaidDays);
-  const grossEarnings = round2(structureGross + params.bonus + params.incentive + params.reimbursement + params.otherEarnings);
-  const totalDeductions = round2(params.incomeTax + params.otherDeduction + lopDeduction);
+  const grossEarnings = round2(
+    structureGross +
+      params.bonus +
+      params.incentive +
+      params.reimbursement +
+      params.otherEarnings,
+  );
+  const totalDeductions = round2(
+    params.incomeTax + params.otherDeduction + lopDeduction,
+  );
   const netSalary = round2(grossEarnings - totalDeductions);
 
   return { lopDeduction, grossEarnings, totalDeductions, netSalary };

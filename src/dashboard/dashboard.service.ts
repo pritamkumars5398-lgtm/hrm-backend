@@ -12,7 +12,8 @@ import type {
 const LEAVE_TYPES = ['ANNUAL', 'SICK', 'PERSONAL', 'UNPAID'] as const;
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const isoDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Mirrors PermissionsGuard's own matching — full access, an exact key, or the namespace wildcard. */
 function grants(permissions: string[], ...keys: string[]): boolean {
@@ -32,7 +33,9 @@ export class DashboardService {
    *  does NOT match documents where the field was never written at all (vs.
    *  explicitly set to null) — filter in code instead, everywhere. */
   private async activeEmployees(organizationId: string) {
-    const all = await this.prisma.employee.findMany({ where: { organizationId } });
+    const all = await this.prisma.employee.findMany({
+      where: { organizationId },
+    });
     return all.filter((e) => !e.deletedAt);
   }
 
@@ -46,7 +49,11 @@ export class DashboardService {
    * before it is assembled — never trimmed on the frontend after the fact
    * (§4.7: "a user only sees tiles their permissions actually grant").
    */
-  async get(organizationId: string, userId: string, permissions: string[]): Promise<DashboardData> {
+  async get(
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+  ): Promise<DashboardData> {
     const [stats, activity, weeklyAttendance, leave] = await Promise.all([
       this.buildStats(organizationId, permissions),
       this.buildActivity(organizationId, userId, permissions),
@@ -58,7 +65,10 @@ export class DashboardService {
 
   /** Last 7 calendar days (today inclusive), company-wide present headcount
    *  per day — real data replacing the old hand-drawn SVG chart. */
-  private async buildWeeklyAttendance(organizationId: string, permissions: string[]): Promise<WeeklyAttendancePoint[]> {
+  private async buildWeeklyAttendance(
+    organizationId: string,
+    permissions: string[],
+  ): Promise<WeeklyAttendancePoint[]> {
     if (!grants(permissions, 'attendance.manage')) return [];
 
     const activeEmployees = await this.activeEmployees(organizationId);
@@ -72,7 +82,12 @@ export class DashboardService {
     const todayISO = isoDate(today);
 
     const records = await this.prisma.attendanceRecord.findMany({
-      where: { organizationId, employeeId: { in: activeIds }, date: { gte: startISO, lte: todayISO }, checkIn: { not: null } },
+      where: {
+        organizationId,
+        employeeId: { in: activeIds },
+        date: { gte: startISO, lte: todayISO },
+        checkIn: { not: null },
+      },
     });
     const presentByDate = new Map<string, number>();
     for (const r of records) {
@@ -97,7 +112,11 @@ export class DashboardService {
   private async buildLeaveOverview(
     organizationId: string,
     permissions: string[],
-  ): Promise<{ leaveBreakdown: LeaveBreakdownSlice[]; pendingLeaveCount: number; upcomingLeave: UpcomingLeaveItem[] }> {
+  ): Promise<{
+    leaveBreakdown: LeaveBreakdownSlice[];
+    pendingLeaveCount: number;
+    upcomingLeave: UpcomingLeaveItem[];
+  }> {
     if (!grants(permissions, 'leave.approve')) {
       return { leaveBreakdown: [], pendingLeaveCount: 0, upcomingLeave: [] };
     }
@@ -105,24 +124,41 @@ export class DashboardService {
     const yearStart = `${new Date().getFullYear()}-01-01`;
     const todayISO = isoDate(new Date());
 
-    const [approvedThisYear, pendingLeaveCount, upcomingRaw] = await Promise.all([
-      this.prisma.leaveRequest.findMany({ where: { organizationId, status: 'APPROVED', startDate: { gte: yearStart } } }),
-      this.prisma.leaveRequest.count({ where: { organizationId, status: 'PENDING' } }),
-      this.prisma.leaveRequest.findMany({
-        where: { organizationId, status: 'APPROVED', startDate: { gte: todayISO } },
-        orderBy: { startDate: 'asc' },
-        take: 5,
-      }),
-    ]);
+    const [approvedThisYear, pendingLeaveCount, upcomingRaw] =
+      await Promise.all([
+        this.prisma.leaveRequest.findMany({
+          where: {
+            organizationId,
+            status: 'APPROVED',
+            startDate: { gte: yearStart },
+          },
+        }),
+        this.prisma.leaveRequest.count({
+          where: { organizationId, status: 'PENDING' },
+        }),
+        this.prisma.leaveRequest.findMany({
+          where: {
+            organizationId,
+            status: 'APPROVED',
+            startDate: { gte: todayISO },
+          },
+          orderBy: { startDate: 'asc' },
+          take: 5,
+        }),
+      ]);
 
     const leaveBreakdown: LeaveBreakdownSlice[] = LEAVE_TYPES.map((type) => ({
       type,
-      days: approvedThisYear.filter((r) => r.type === type).reduce((sum, r) => sum + r.days, 0),
+      days: approvedThisYear
+        .filter((r) => r.type === type)
+        .reduce((sum, r) => sum + r.days, 0),
     })).filter((slice) => slice.days > 0);
 
     const employeeIds = [...new Set(upcomingRaw.map((r) => r.employeeId))];
     const employees = employeeIds.length
-      ? await this.prisma.employee.findMany({ where: { id: { in: employeeIds } } })
+      ? await this.prisma.employee.findMany({
+          where: { id: { in: employeeIds } },
+        })
       : [];
     const employeeById = new Map(employees.map((e) => [e.id, e]));
 
@@ -143,16 +179,24 @@ export class DashboardService {
     return { leaveBreakdown, pendingLeaveCount, upcomingLeave };
   }
 
-  private async buildStats(organizationId: string, permissions: string[]): Promise<DashboardStat[]> {
+  private async buildStats(
+    organizationId: string,
+    permissions: string[],
+  ): Promise<DashboardStat[]> {
     const stats: DashboardStat[] = [];
     const now = new Date();
     const todayISO = isoDate(now);
     const monthStart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
 
     if (grants(permissions, 'employees.view', 'employees.manage')) {
-      const all = await this.prisma.employee.findMany({ where: { organizationId }, select: { deletedAt: true, startDate: true } });
+      const all = await this.prisma.employee.findMany({
+        where: { organizationId },
+        select: { deletedAt: true, startDate: true },
+      });
       const active = all.filter((e) => !e.deletedAt);
-      const newThisMonth = active.filter((e) => isoDate(e.startDate) >= monthStart).length;
+      const newThisMonth = active.filter(
+        (e) => isoDate(e.startDate) >= monthStart,
+      ).length;
       stats.push({
         id: 'st-headcount',
         label: 'Employees',
@@ -166,7 +210,12 @@ export class DashboardService {
       const activeIds = activeEmployees.map((e) => e.id);
       const todaysRecords = activeIds.length
         ? await this.prisma.attendanceRecord.findMany({
-            where: { organizationId, employeeId: { in: activeIds }, date: todayISO, checkIn: { not: null } },
+            where: {
+              organizationId,
+              employeeId: { in: activeIds },
+              date: todayISO,
+              checkIn: { not: null },
+            },
           })
         : [];
       const presentToday = todaysRecords.length;
@@ -174,16 +223,26 @@ export class DashboardService {
         id: 'st-present',
         label: 'Present today',
         value: String(presentToday),
-        delta: activeEmployees.length === 0 ? null : `${Math.round((presentToday / activeEmployees.length) * 100)}%`,
+        delta:
+          activeEmployees.length === 0
+            ? null
+            : `${Math.round((presentToday / activeEmployees.length) * 100)}%`,
       });
     }
 
     if (grants(permissions, 'leave.approve')) {
       const [onLeaveToday, pending] = await Promise.all([
         this.prisma.leaveRequest.findMany({
-          where: { organizationId, status: 'APPROVED', startDate: { lte: todayISO }, endDate: { gte: todayISO } },
+          where: {
+            organizationId,
+            status: 'APPROVED',
+            startDate: { lte: todayISO },
+            endDate: { gte: todayISO },
+          },
         }),
-        this.prisma.leaveRequest.count({ where: { organizationId, status: 'PENDING' } }),
+        this.prisma.leaveRequest.count({
+          where: { organizationId, status: 'PENDING' },
+        }),
       ]);
       stats.push({
         id: 'st-leave',
@@ -195,12 +254,20 @@ export class DashboardService {
 
     if (grants(permissions, 'payroll.view', 'payroll.manage')) {
       const monthKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-      const finalized = await this.prisma.payslip.findMany({ where: { organizationId, month: monthKey, status: 'FINALIZED' } });
-      const gross = Math.round(finalized.reduce((sum, p) => sum + (p.snapshot?.grossEarnings ?? 0), 0));
+      const finalized = await this.prisma.payslip.findMany({
+        where: { organizationId, month: monthKey, status: 'FINALIZED' },
+      });
+      const gross = Math.round(
+        finalized.reduce((sum, p) => sum + (p.snapshot?.grossEarnings ?? 0), 0),
+      );
       stats.push({
         id: 'st-payroll',
         label: `${now.toLocaleDateString('en-GB', { month: 'long' })} payroll`,
-        value: new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(gross),
+        value: new Intl.NumberFormat('en-IN', {
+          style: 'currency',
+          currency: 'INR',
+          maximumFractionDigits: 0,
+        }).format(gross),
         delta: finalized.length > 0 ? 'Finalized' : 'Ready to review',
       });
     }
@@ -208,16 +275,33 @@ export class DashboardService {
     if (grants(permissions, 'performance.manage')) {
       const activeEmployees = await this.activeEmployees(organizationId);
       const activeIds = activeEmployees.map((e) => e.id);
-      const openCycle = await this.prisma.appraisalCycle.findFirst({ where: { organizationId, status: 'OPEN' } });
-      const reviews = openCycle && activeIds.length
-        ? await this.prisma.review.findMany({ where: { organizationId, cycleId: openCycle.id, employeeId: { in: activeIds } } })
-        : [];
-      const avg = reviews.length === 0 ? 0 : Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10;
+      const openCycle = await this.prisma.appraisalCycle.findFirst({
+        where: { organizationId, status: 'OPEN' },
+      });
+      const reviews =
+        openCycle && activeIds.length
+          ? await this.prisma.review.findMany({
+              where: {
+                organizationId,
+                cycleId: openCycle.id,
+                employeeId: { in: activeIds },
+              },
+            })
+          : [];
+      const avg =
+        reviews.length === 0
+          ? 0
+          : Math.round(
+              (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10,
+            ) / 10;
       stats.push({
         id: 'st-performance',
         label: 'Average performance',
         value: reviews.length === 0 ? '—' : `${avg.toFixed(1)} / 5`,
-        delta: activeIds.length > 0 ? `${reviews.length} of ${activeIds.length} reviewed` : null,
+        delta:
+          activeIds.length > 0
+            ? `${reviews.length} of ${activeIds.length} reviewed`
+            : null,
       });
     }
 
@@ -231,7 +315,11 @@ export class DashboardService {
    * relevant to them — their own payslip, review, goal progress, leave
    * decision — instead of an empty feed.
    */
-  private async buildActivity(organizationId: string, userId: string, permissions: string[]): Promise<ActivityItem[]> {
+  private async buildActivity(
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+  ): Promise<ActivityItem[]> {
     const items: ActivityItem[] = [];
     const me = await this.myEmployee(userId, organizationId);
 
@@ -241,7 +329,9 @@ export class DashboardService {
         orderBy: { requestedAt: 'desc' },
       });
       if (pending) {
-        const employee = await this.prisma.employee.findUnique({ where: { id: pending.employeeId } });
+        const employee = await this.prisma.employee.findUnique({
+          where: { id: pending.employeeId },
+        });
         if (employee) {
           items.push({
             id: `act-leave-${pending.id}`,
@@ -254,7 +344,11 @@ export class DashboardService {
       }
     } else if (me) {
       const myLast = await this.prisma.leaveRequest.findFirst({
-        where: { organizationId, employeeId: me.id, status: { in: ['APPROVED', 'REJECTED'] } },
+        where: {
+          organizationId,
+          employeeId: me.id,
+          status: { in: ['APPROVED', 'REJECTED'] },
+        },
         orderBy: { decidedAt: 'desc' },
       });
       if (myLast?.decidedAt) {
@@ -274,7 +368,9 @@ export class DashboardService {
         orderBy: { finalizedAt: 'desc' },
       });
       if (lastFinalized?.finalizedAt) {
-        const employee = await this.prisma.employee.findUnique({ where: { id: lastFinalized.employeeId } });
+        const employee = await this.prisma.employee.findUnique({
+          where: { id: lastFinalized.employeeId },
+        });
         items.push({
           id: `act-payroll-${lastFinalized.id}`,
           title: `${lastFinalized.month} payslip finalized${employee ? ` for ${employee.firstName} ${employee.lastName}` : ''}`,
@@ -322,9 +418,16 @@ export class DashboardService {
       });
       if (lastReview) {
         const [employee, reviewer, cycle] = await Promise.all([
-          this.prisma.employee.findUnique({ where: { id: lastReview.employeeId } }),
-          this.prisma.user.findUnique({ where: { id: lastReview.reviewerUserId }, select: { name: true } }),
-          this.prisma.appraisalCycle.findUnique({ where: { id: lastReview.cycleId } }),
+          this.prisma.employee.findUnique({
+            where: { id: lastReview.employeeId },
+          }),
+          this.prisma.user.findUnique({
+            where: { id: lastReview.reviewerUserId },
+            select: { name: true },
+          }),
+          this.prisma.appraisalCycle.findUnique({
+            where: { id: lastReview.cycleId },
+          }),
         ]);
         if (employee) {
           items.push({
@@ -338,14 +441,25 @@ export class DashboardService {
       }
     } else if (me) {
       const [myReview, myGoal] = await Promise.all([
-        this.prisma.review.findFirst({ where: { organizationId, employeeId: me.id }, orderBy: { createdAt: 'desc' } }),
-        this.prisma.goal.findFirst({ where: { organizationId, employeeId: me.id }, orderBy: { updatedAt: 'desc' } }),
+        this.prisma.review.findFirst({
+          where: { organizationId, employeeId: me.id },
+          orderBy: { createdAt: 'desc' },
+        }),
+        this.prisma.goal.findFirst({
+          where: { organizationId, employeeId: me.id },
+          orderBy: { updatedAt: 'desc' },
+        }),
       ]);
 
       if (myReview) {
         const [reviewer, cycle] = await Promise.all([
-          this.prisma.user.findUnique({ where: { id: myReview.reviewerUserId }, select: { name: true } }),
-          this.prisma.appraisalCycle.findUnique({ where: { id: myReview.cycleId } }),
+          this.prisma.user.findUnique({
+            where: { id: myReview.reviewerUserId },
+            select: { name: true },
+          }),
+          this.prisma.appraisalCycle.findUnique({
+            where: { id: myReview.cycleId },
+          }),
         ]);
         items.push({
           id: `act-performance-${myReview.id}`,

@@ -1,6 +1,7 @@
 import type { Document as DocumentModel } from '@prisma/client';
 
-export type DocumentCategory = 'Policies' | 'Templates' | 'Contracts' | 'Compliance' | 'Onboarding';
+export type DocumentCategory =
+  'Policies' | 'Templates' | 'Contracts' | 'Compliance' | 'Onboarding';
 export const DOCUMENT_CATEGORIES: DocumentCategory[] = [
   'Policies',
   'Templates',
@@ -22,7 +23,10 @@ export type PublicDocument = {
   cloudinaryUrl: string;
 };
 
-export function toPublicDocument(doc: DocumentModel, uploadedByName: string): PublicDocument {
+export function toPublicDocument(
+  doc: DocumentModel,
+  uploadedByName: string,
+): PublicDocument {
   return {
     id: doc.id,
     organizationId: doc.organizationId,

@@ -1,6 +1,19 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { RecruitmentService } from './recruitment.service';
-import { CreateJobDto, CreateCandidateDto, UpdateCandidateStageDto } from './dto/recruitment.dto';
+import {
+  CreateJobDto,
+  CreateCandidateDto,
+  UpdateCandidateStageDto,
+} from './dto/recruitment.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
@@ -24,7 +37,12 @@ export class RecruitmentController {
     @Body() dto: CreateJobDto,
   ) {
     const membership = requireMembership(m);
-    return this.recruitmentService.createJob(membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.recruitmentService.createJob(
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Post('jobs/:id/submit')
@@ -33,13 +51,21 @@ export class RecruitmentController {
     @Param('id') id: string,
   ) {
     const membership = requireMembership(m);
-    return this.recruitmentService.submitRequisition(id, membership.organizationId, membership.userId, membership.permissions);
+    return this.recruitmentService.submitRequisition(
+      id,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+    );
   }
 
   @Get('jobs')
   async listJobs(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.recruitmentService.listJobs(membership.organizationId, membership.permissions);
+    return this.recruitmentService.listJobs(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Post('candidates')
@@ -48,13 +74,21 @@ export class RecruitmentController {
     @Body() dto: CreateCandidateDto,
   ) {
     const membership = requireMembership(m);
-    return this.recruitmentService.createCandidate(membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.recruitmentService.createCandidate(
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Get('candidates')
   async listCandidates(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.recruitmentService.listCandidates(membership.organizationId, membership.permissions);
+    return this.recruitmentService.listCandidates(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Patch('candidates/:id/stage')

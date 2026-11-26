@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApprovalsService } from '../approvals/approvals.service';
@@ -6,7 +11,11 @@ import { writeAuditLog } from '../common/audit-log';
 import type { CreateExpenseClaimDto } from './dto/expenses.dto';
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('expenses.manage') || permissions.includes('reports.view');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('expenses.manage') ||
+    permissions.includes('reports.view')
+  );
 }
 
 @Injectable()
@@ -26,7 +35,11 @@ export class ExpensesService {
     return employee;
   }
 
-  async createExpense(organizationId: string, userId: string, dto: CreateExpenseClaimDto) {
+  async createExpense(
+    organizationId: string,
+    userId: string,
+    dto: CreateExpenseClaimDto,
+  ) {
     const employee = await this.getEmployee(userId, organizationId);
 
     // Duplicate detection check
@@ -41,7 +54,9 @@ export class ExpensesService {
       },
     });
     if (existingDuplicate) {
-      throw new ConflictException('A claim with the same title, amount, and date is already pending or processed.');
+      throw new ConflictException(
+        'A claim with the same title, amount, and date is already pending or processed.',
+      );
     }
 
     const claim = await this.prisma.expenseClaim.create({
@@ -58,11 +73,13 @@ export class ExpensesService {
         receiptUrl: dto.receiptUrl || null,
         claimDate: dto.claimDate,
         rejectionReason: null,
-        historyJson: JSON.stringify([{
-          action: 'CREATED',
-          userId,
-          timestamp: new Date().toISOString(),
-        }]),
+        historyJson: JSON.stringify([
+          {
+            action: 'CREATED',
+            userId,
+            timestamp: new Date().toISOString(),
+          },
+        ]),
       },
     });
 
@@ -110,7 +127,9 @@ export class ExpensesService {
 
   async listAll(organizationId: string, permissions: string[]) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to view all expense claims.');
+      throw new ForbiddenException(
+        'You do not have permission to view all expense claims.',
+      );
     }
 
     const claims = await this.prisma.expenseClaim.findMany({
@@ -125,7 +144,9 @@ export class ExpensesService {
 
     return claims.map((c) => {
       const emp = employees.find((e) => e.id === c.employeeId);
-      const employeeName = emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown Employee';
+      const employeeName = emp
+        ? `${emp.firstName} ${emp.lastName}`
+        : 'Unknown Employee';
       return {
         ...c,
         employeeName,
@@ -135,9 +156,16 @@ export class ExpensesService {
   }
 
   /** HR/Finance marks an approved expense as REIMBURSED (paid out). */
-  async reimburseExpense(id: string, organizationId: string, userId: string, permissions: string[]) {
+  async reimburseExpense(
+    id: string,
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to reimburse expense claims.');
+      throw new ForbiddenException(
+        'You do not have permission to reimburse expense claims.',
+      );
     }
 
     const claim = await this.prisma.expenseClaim.findUnique({ where: { id } });
@@ -145,7 +173,9 @@ export class ExpensesService {
       throw new NotFoundException('Expense claim not found.');
     }
     if (claim.status !== 'APPROVED') {
-      throw new ForbiddenException('Only APPROVED claims can be marked as reimbursed.');
+      throw new ForbiddenException(
+        'Only APPROVED claims can be marked as reimbursed.',
+      );
     }
 
     const approvedAmount = claim.approvedAmount ?? claim.amount;
@@ -153,7 +183,9 @@ export class ExpensesService {
 
     // Enforce invariant: Claimed Amount >= Approved Amount >= Reimbursed Amount
     if (reimbursedAmount > approvedAmount || approvedAmount > claim.amount) {
-      throw new ForbiddenException('Financial invariant violation: Reimbursed amount cannot exceed approved amount, which cannot exceed claimed amount.');
+      throw new ForbiddenException(
+        'Financial invariant violation: Reimbursed amount cannot exceed approved amount, which cannot exceed claimed amount.',
+      );
     }
 
     const history = JSON.parse(claim.historyJson || '[]');
@@ -185,7 +217,9 @@ export class ExpensesService {
     });
 
     // Notify employee
-    const emp = await this.prisma.employee.findUnique({ where: { id: claim.employeeId } });
+    const emp = await this.prisma.employee.findUnique({
+      where: { id: claim.employeeId },
+    });
     if (emp?.userId) {
       await this.prisma.notification.create({
         data: {

@@ -1,4 +1,14 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { LeaveService } from './leave.service';
 import { ApplyLeaveDto } from './dto/apply-leave.dto';
 import { UpdateLeavePolicyDto } from './dto/update-leave-policy.dto';
@@ -6,7 +16,11 @@ import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
 import type { Membership } from '../users/user.entity';
-import type { PublicLeaveData, PublicLeavePolicy, PublicLeaveRequest } from './leave.entity';
+import type {
+  PublicLeaveData,
+  PublicLeavePolicy,
+  PublicLeaveRequest,
+} from './leave.entity';
 
 function requireMembership(membership: Membership | undefined): Membership {
   if (!membership) {
@@ -27,7 +41,9 @@ export class LeaveController {
   constructor(private readonly leaveService: LeaveService) {}
 
   @Get()
-  async get(@CurrentMembership() m: Membership | undefined): Promise<PublicLeaveData> {
+  async get(
+    @CurrentMembership() m: Membership | undefined,
+  ): Promise<PublicLeaveData> {
     const membership = requireMembership(m);
     return this.leaveService.get({
       userId: membership.userId,
@@ -42,7 +58,11 @@ export class LeaveController {
     @Body() dto: ApplyLeaveDto,
   ): Promise<PublicLeaveRequest> {
     const membership = requireMembership(m);
-    return this.leaveService.apply(membership.userId, membership.organizationId, dto);
+    return this.leaveService.apply(
+      membership.userId,
+      membership.organizationId,
+      dto,
+    );
   }
 
   @Patch('policy')
@@ -51,7 +71,12 @@ export class LeaveController {
     @Body() dto: UpdateLeavePolicyDto,
   ): Promise<PublicLeavePolicy> {
     const membership = requireMembership(m);
-    return this.leaveService.updatePolicy(membership.userId, membership.organizationId, membership.permissions, dto);
+    return this.leaveService.updatePolicy(
+      membership.userId,
+      membership.organizationId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Post(':id/decide')
@@ -62,7 +87,13 @@ export class LeaveController {
     @Body('decision') decision: 'APPROVED' | 'REJECTED',
   ): Promise<PublicLeaveRequest> {
     const membership = requireMembership(m);
-    return this.leaveService.decide(membership.userId, membership.organizationId, membership.permissions, id, decision);
+    return this.leaveService.decide(
+      membership.userId,
+      membership.organizationId,
+      membership.permissions,
+      id,
+      decision,
+    );
   }
 
   @Post(':id/cancel')
@@ -72,6 +103,10 @@ export class LeaveController {
     @Param('id') id: string,
   ): Promise<PublicLeaveRequest> {
     const membership = requireMembership(m);
-    return this.leaveService.cancel(membership.userId, membership.organizationId, id);
+    return this.leaveService.cancel(
+      membership.userId,
+      membership.organizationId,
+      id,
+    );
   }
 }

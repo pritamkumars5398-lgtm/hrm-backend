@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { toPublicPayCycle, type PublicPayCycle } from './pay-cycle.entity';
 import type { UpdatePayCycleDto } from './dto/update-pay-cycle.dto';
@@ -21,40 +26,64 @@ function canView(permissions: string[]): boolean {
 }
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('payroll.manage') || permissions.includes('payroll.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('payroll.manage') ||
+    permissions.includes('payroll.*')
+  );
 }
 
 @Injectable()
 export class PayCycleService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async get(organizationId: string, permissions: string[]): Promise<PublicPayCycle> {
+  async get(
+    organizationId: string,
+    permissions: string[],
+  ): Promise<PublicPayCycle> {
     if (!canView(permissions)) {
-      throw new ForbiddenException('You do not have permission to view payroll data.');
+      throw new ForbiddenException(
+        'You do not have permission to view payroll data.',
+      );
     }
 
-    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: SELECT });
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: SELECT,
+    });
     if (!org) {
       throw new NotFoundException('That company no longer exists.');
     }
     return toPublicPayCycle(org);
   }
 
-  async update(organizationId: string, permissions: string[], dto: UpdatePayCycleDto): Promise<PublicPayCycle> {
+  async update(
+    organizationId: string,
+    permissions: string[],
+    dto: UpdatePayCycleDto,
+  ): Promise<PublicPayCycle> {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage payroll data.');
+      throw new ForbiddenException(
+        'You do not have permission to manage payroll data.',
+      );
     }
 
     if (dto.type === 'FIXED') {
       if (dto.fixedDay == null) {
-        throw new BadRequestException('Pick a day of the month for a fixed pay day.');
+        throw new BadRequestException(
+          'Pick a day of the month for a fixed pay day.',
+        );
       }
     } else {
       if (dto.rangeStart == null || dto.rangeEnd == null) {
-        throw new BadRequestException('Pick a start and end day for a date-range pay day.');
+        throw new BadRequestException(
+          'Pick a start and end day for a date-range pay day.',
+        );
       }
       if (dto.rangeEnd < dto.rangeStart) {
-        throw new BadRequestException('The range end must be on or after the range start.');
+        throw new BadRequestException(
+          'The range end must be on or after the range start.',
+        );
       }
     }
 

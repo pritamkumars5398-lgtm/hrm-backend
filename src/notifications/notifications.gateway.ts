@@ -10,7 +10,10 @@ import type { Server, Socket } from 'socket.io';
 import { AUTH_COOKIE, type JwtPayload } from '../common/jwt-payload';
 import type { PublicNotification } from './notification.entity';
 
-function parseCookie(cookieHeader: string | undefined, name: string): string | null {
+function parseCookie(
+  cookieHeader: string | undefined,
+  name: string,
+): string | null {
   if (!cookieHeader) return null;
   const match = cookieHeader
     .split(';')
@@ -27,11 +30,15 @@ function parseCookie(cookieHeader: string | undefined, name: string): string | n
  */
 @WebSocketGateway({
   cors: {
-    origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((o) => o.trim()),
+    origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
+      .split(',')
+      .map((o) => o.trim()),
     credentials: true,
   },
 })
-export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class NotificationsGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   private readonly logger = new Logger(NotificationsGateway.name);
 
   @WebSocketServer()
@@ -68,7 +75,9 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
     } catch (error) {
       // A real-time emit failing must never take down the request that
       // triggered it — the notification is already persisted by this point.
-      this.logger.warn(`Failed to emit real-time notification to ${userId}: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(
+        `Failed to emit real-time notification to ${userId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 }

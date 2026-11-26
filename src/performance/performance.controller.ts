@@ -1,4 +1,14 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { PerformanceService } from './performance.service';
 import { SubmitReviewDto } from './dto/submit-review.dto';
 import { CreateGoalDto } from './dto/create-goal.dto';
@@ -29,7 +39,9 @@ export class PerformanceController {
   constructor(private readonly performanceService: PerformanceService) {}
 
   @Get()
-  get(@CurrentMembership() m: Membership | undefined): Promise<PublicPerformanceData> {
+  get(
+    @CurrentMembership() m: Membership | undefined,
+  ): Promise<PublicPerformanceData> {
     const membership = requireMembership(m);
     return this.performanceService.get({
       userId: membership.userId,
@@ -46,7 +58,13 @@ export class PerformanceController {
     @Body() dto: SubmitReviewDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.performanceService.submitReview(membership.userId, membership.organizationId, membership.permissions, employeeId, dto);
+    await this.performanceService.submitReview(
+      membership.userId,
+      membership.organizationId,
+      membership.permissions,
+      employeeId,
+      dto,
+    );
     return { ok: true };
   }
 
@@ -58,7 +76,13 @@ export class PerformanceController {
     @Body() dto: CreateGoalDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.performanceService.addGoal(membership.userId, membership.organizationId, membership.permissions, employeeId, dto);
+    await this.performanceService.addGoal(
+      membership.userId,
+      membership.organizationId,
+      membership.permissions,
+      employeeId,
+      dto,
+    );
     return { ok: true };
   }
 
@@ -69,7 +93,13 @@ export class PerformanceController {
     @Body() dto: UpdateGoalProgressDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.performanceService.updateGoalProgress(membership.userId, membership.organizationId, membership.permissions, goalId, dto.progress);
+    await this.performanceService.updateGoalProgress(
+      membership.userId,
+      membership.organizationId,
+      membership.permissions,
+      goalId,
+      dto.progress,
+    );
     return { ok: true };
   }
 }

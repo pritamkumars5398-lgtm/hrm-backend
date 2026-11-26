@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { SalaryService, type CompanySalaryRow } from './salary.service';
 import { UpsertSalaryStructureDto } from './dto/upsert-salary-structure.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -26,9 +34,14 @@ export class SalaryController {
   constructor(private readonly salaryService: SalaryService) {}
 
   @Get()
-  async list(@CurrentMembership() m: Membership | undefined): Promise<CompanySalaryRow[]> {
+  async list(
+    @CurrentMembership() m: Membership | undefined,
+  ): Promise<CompanySalaryRow[]> {
     const membership = requireMembership(m);
-    return this.salaryService.listCompany(membership.organizationId, membership.permissions);
+    return this.salaryService.listCompany(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Get(':employeeId/history')
@@ -37,7 +50,11 @@ export class SalaryController {
     @Param('employeeId') employeeId: string,
   ): Promise<PublicSalaryStructure[]> {
     const membership = requireMembership(m);
-    return this.salaryService.history(employeeId, membership.organizationId, membership.permissions);
+    return this.salaryService.history(
+      employeeId,
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Post(':employeeId')
@@ -47,6 +64,12 @@ export class SalaryController {
     @Body() dto: UpsertSalaryStructureDto,
   ): Promise<PublicSalaryStructure> {
     const membership = requireMembership(m);
-    return this.salaryService.upsert(employeeId, membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.salaryService.upsert(
+      employeeId,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 }

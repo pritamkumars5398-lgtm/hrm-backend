@@ -38,7 +38,11 @@ describe('Attendance Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -58,13 +62,32 @@ describe('Attendance Module (e2e)', () => {
     await prisma.document.deleteMany({});
     await prisma.auditLog.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -80,9 +103,40 @@ describe('Attendance Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -147,9 +201,13 @@ describe('Attendance Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      
-      const initialPresentStat = initialDashboard.body.stats.find((s: any) => s.id === 'st-present');
-      const initialPresentCount = initialPresentStat ? Number(initialPresentStat.value) : 0;
+
+      const initialPresentStat = initialDashboard.body.stats.find(
+        (s: any) => s.id === 'st-present',
+      );
+      const initialPresentCount = initialPresentStat
+        ? Number(initialPresentStat.value)
+        : 0;
 
       // 2. Perform check-in
       await request(server())
@@ -181,8 +239,12 @@ describe('Attendance Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const updatedPresentStat = updatedDashboard.body.stats.find((s: any) => s.id === 'st-present');
-      const updatedPresentCount = updatedPresentStat ? Number(updatedPresentStat.value) : 0;
+      const updatedPresentStat = updatedDashboard.body.stats.find(
+        (s: any) => s.id === 'st-present',
+      );
+      const updatedPresentCount = updatedPresentStat
+        ? Number(updatedPresentStat.value)
+        : 0;
       expect(updatedPresentCount).toBe(initialPresentCount + 1);
 
       // C) Employee Profile shows today's attendance record
@@ -192,7 +254,9 @@ describe('Attendance Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const todayRecord = employeeProfileAttendance.body.find((r: any) => r.date === todayISO());
+      const todayRecord = employeeProfileAttendance.body.find(
+        (r: any) => r.date === todayISO(),
+      );
       expect(todayRecord).toBeDefined();
       expect(todayRecord.checkIn).not.toBeNull();
       expect(todayRecord.checkOut).toBeNull();
@@ -237,7 +301,9 @@ describe('Attendance Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const todayRecord = employeeProfileAttendance.body.find((r: any) => r.date === todayISO());
+      const todayRecord = employeeProfileAttendance.body.find(
+        (r: any) => r.date === todayISO(),
+      );
       expect(todayRecord).toBeDefined();
       expect(todayRecord.checkOut).not.toBeNull();
     });
@@ -265,7 +331,7 @@ describe('Attendance Module (e2e)', () => {
       // 2. Seed a check-in for yesterday directly in database (past day)
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
-      
+
       // Ensure yesterday is a weekday, otherwise backdate further
       while (yesterday.getDay() === 0 || yesterday.getDay() === 6) {
         yesterday.setDate(yesterday.getDate() - 1);
@@ -298,7 +364,9 @@ describe('Attendance Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      expect(updatedReports.body.avgAttendance).toBeGreaterThan(initialAvgAttendance);
+      expect(updatedReports.body.avgAttendance).toBeGreaterThan(
+        initialAvgAttendance,
+      );
     });
   });
 
@@ -324,7 +392,8 @@ describe('Attendance Module (e2e)', () => {
         .expect(200);
 
       const correctionReq = pending.body.find(
-        (a: any) => a.sourceModule === 'Attendance' && a.requesterId === 'emp-4',
+        (a: any) =>
+          a.sourceModule === 'Attendance' && a.requesterId === 'emp-4',
       );
       expect(correctionReq).toBeDefined();
       expect(correctionReq.status).toBe('PENDING');
@@ -339,7 +408,11 @@ describe('Attendance Module (e2e)', () => {
 
       // Verify that AttendanceRecord is created/updated in the database
       const record = await prisma.attendanceRecord.findFirst({
-        where: { organizationId: 'org-alderway', employeeId: 'emp-4', date: '2026-08-05' },
+        where: {
+          organizationId: 'org-alderway',
+          employeeId: 'emp-4',
+          date: '2026-08-05',
+        },
       });
       expect(record).toBeDefined();
       expect(record?.checkIn).not.toBeNull();

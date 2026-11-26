@@ -1,9 +1,18 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { writeAuditLog } from '../common/audit-log';
-import type { PublicOnboarding, PublicOnboardingData, PublicOnboardingTask } from './onboarding.entity';
+import type {
+  PublicOnboarding,
+  PublicOnboardingData,
+  PublicOnboardingTask,
+} from './onboarding.entity';
 import type { AddTaskDto, UpdateTaskDto } from './dto/onboarding.dto';
 
 function canManage(permissions: string[]): boolean {
@@ -23,7 +32,9 @@ export class OnboardingService {
   ) {}
 
   private async activeEmployees(organizationId: string) {
-    const all = await this.prisma.employee.findMany({ where: { organizationId } });
+    const all = await this.prisma.employee.findMany({
+      where: { organizationId },
+    });
     return all.filter((e) => !e.deletedAt);
   }
 
@@ -32,7 +43,11 @@ export class OnboardingService {
     return employees.find((e) => e.userId === userId) ?? null;
   }
 
-  async get(params: { userId: string; organizationId: string; permissions: string[] }): Promise<PublicOnboardingData> {
+  async get(params: {
+    userId: string;
+    organizationId: string;
+    permissions: string[];
+  }): Promise<PublicOnboardingData> {
     const { userId, organizationId, permissions } = params;
     const manage = canManage(permissions);
     const allEmployees = await this.activeEmployees(organizationId);
@@ -45,7 +60,9 @@ export class OnboardingService {
       scope = 'company';
       visible = allEmployees;
     } else {
-      const reports = me ? allEmployees.filter((e) => e.managerId === me.id) : [];
+      const reports = me
+        ? allEmployees.filter((e) => e.managerId === me.id)
+        : [];
       if (reports.length > 0) {
         scope = 'team';
         visible = reports;
@@ -56,12 +73,18 @@ export class OnboardingService {
     }
 
     if (visible.length === 0) {
-      return { scope, records: [], summary: { total: 0, pending: 0, completed: 0, avgProgress: 0 } };
+      return {
+        scope,
+        records: [],
+        summary: { total: 0, pending: 0, completed: 0, avgProgress: 0 },
+      };
     }
 
     const visibleIds = visible.map((e) => e.id);
     const [onboardings, allTasks] = await Promise.all([
-      this.prisma.onboarding.findMany({ where: { organizationId, employeeId: { in: visibleIds } } }),
+      this.prisma.onboarding.findMany({
+        where: { organizationId, employeeId: { in: visibleIds } },
+      }),
       this.prisma.onboardingTask.findMany({ where: { organizationId } }),
     ]);
 
@@ -83,8 +106,13 @@ export class OnboardingService {
           dueDate: t.dueDate,
         }));
 
-      const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
-      const progress = tasks.length === 0 ? 0 : Math.round((completedCount / tasks.length) * 100);
+      const completedCount = tasks.filter(
+        (t) => t.status === 'COMPLETED',
+      ).length;
+      const progress =
+        tasks.length === 0
+          ? 0
+          : Math.round((completedCount / tasks.length) * 100);
 
       onboardingRecords.push({
         id: ob.id,
@@ -102,13 +130,23 @@ export class OnboardingService {
     }
 
     const total = onboardingRecords.length;
-    const completed = onboardingRecords.filter((r) => r.status === 'COMPLETED').length;
+    const completed = onboardingRecords.filter(
+      (r) => r.status === 'COMPLETED',
+    ).length;
     const pending = total - completed;
-    const avgProgress = total === 0 ? 0 : Math.round(onboardingRecords.reduce((acc, r) => acc + r.checklistProgress, 0) / total);
+    const avgProgress =
+      total === 0
+        ? 0
+        : Math.round(
+            onboardingRecords.reduce((acc, r) => acc + r.checklistProgress, 0) /
+              total,
+          );
 
     return {
       scope,
-      records: onboardingRecords.sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
+      records: onboardingRecords.sort((a, b) =>
+        a.employeeName.localeCompare(b.employeeName),
+      ),
       summary: {
         total,
         pending,
@@ -127,13 +165,24 @@ export class OnboardingService {
   ): Promise<PublicOnboardingTask> {
     if (!canManage(permissions)) {
       const me = await this.myEmployee(userId, organizationId);
-      const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
-      if (!employee || employee.organizationId !== organizationId || !me || employee.managerId !== me.id) {
-        throw new ForbiddenException('You do not have permission to manage this onboarding.');
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: employeeId },
+      });
+      if (
+        !employee ||
+        employee.organizationId !== organizationId ||
+        !me ||
+        employee.managerId !== me.id
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to manage this onboarding.',
+        );
       }
     }
 
-    const onboarding = await this.prisma.onboarding.findUnique({ where: { employeeId } });
+    const onboarding = await this.prisma.onboarding.findUnique({
+      where: { employeeId },
+    });
     if (!onboarding || onboarding.organizationId !== organizationId) {
       throw new NotFoundException('Onboarding record not found.');
     }
@@ -179,12 +228,16 @@ export class OnboardingService {
     taskId: string,
     dto: UpdateTaskDto,
   ): Promise<void> {
-    const task = await this.prisma.onboardingTask.findUnique({ where: { id: taskId } });
+    const task = await this.prisma.onboardingTask.findUnique({
+      where: { id: taskId },
+    });
     if (!task || task.organizationId !== organizationId) {
       throw new NotFoundException('Task not found.');
     }
 
-    const onboarding = await this.prisma.onboarding.findUnique({ where: { id: task.onboardingId } });
+    const onboarding = await this.prisma.onboarding.findUnique({
+      where: { id: task.onboardingId },
+    });
     if (!onboarding) {
       throw new NotFoundException('Onboarding record not found.');
     }
@@ -195,9 +248,13 @@ export class OnboardingService {
 
     if (!manage && !isOwnTask && (!me || onboarding.buddy !== me.firstName)) {
       // Check reporting manager scope
-      const employee = await this.prisma.employee.findUnique({ where: { id: onboarding.employeeId } });
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: onboarding.employeeId },
+      });
       if (!employee || employee.managerId !== me?.id) {
-        throw new ForbiddenException('You do not have permission to update this task.');
+        throw new ForbiddenException(
+          'You do not have permission to update this task.',
+        );
       }
     }
 
@@ -218,9 +275,13 @@ export class OnboardingService {
 
     // Notify assignee / manager
     if (dto.status === 'COMPLETED' && isOwnTask) {
-      const employee = await this.prisma.employee.findUnique({ where: { id: onboarding.employeeId } });
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: onboarding.employeeId },
+      });
       if (employee?.managerId) {
-        const manager = await this.prisma.employee.findUnique({ where: { id: employee.managerId } });
+        const manager = await this.prisma.employee.findUnique({
+          where: { id: employee.managerId },
+        });
         if (manager?.userId) {
           await this.notifications.create({
             userId: manager.userId,
@@ -243,13 +304,24 @@ export class OnboardingService {
   ): Promise<void> {
     if (!canManage(permissions)) {
       const me = await this.myEmployee(userId, organizationId);
-      const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
-      if (!employee || employee.organizationId !== organizationId || !me || employee.managerId !== me.id) {
-        throw new ForbiddenException('You do not have permission to complete this onboarding.');
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: employeeId },
+      });
+      if (
+        !employee ||
+        employee.organizationId !== organizationId ||
+        !me ||
+        employee.managerId !== me.id
+      ) {
+        throw new ForbiddenException(
+          'You do not have permission to complete this onboarding.',
+        );
       }
     }
 
-    const onboarding = await this.prisma.onboarding.findUnique({ where: { employeeId } });
+    const onboarding = await this.prisma.onboarding.findUnique({
+      where: { employeeId },
+    });
     if (!onboarding || onboarding.organizationId !== organizationId) {
       throw new NotFoundException('Onboarding record not found.');
     }
@@ -259,7 +331,9 @@ export class OnboardingService {
       where: { onboardingId: onboarding.id, status: 'PENDING' },
     });
     if (pendingTasks.length > 0) {
-      throw new BadRequestException('All onboarding tasks must be completed before finalizing.');
+      throw new BadRequestException(
+        'All onboarding tasks must be completed before finalizing.',
+      );
     }
 
     await this.prisma.onboarding.update({
@@ -277,7 +351,9 @@ export class OnboardingService {
       details: { status: 'COMPLETED' },
     });
 
-    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
+    const employee = await this.prisma.employee.findUnique({
+      where: { id: employeeId },
+    });
     if (employee) {
       await this.notifications.create({
         userId: employee.userId,

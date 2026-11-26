@@ -1,4 +1,15 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { AttendanceService } from './attendance.service';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
@@ -46,7 +57,11 @@ export class AttendanceController {
     @Body() dto?: PunchDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.attendanceService.checkIn(membership.userId, membership.organizationId, dto);
+    await this.attendanceService.checkIn(
+      membership.userId,
+      membership.organizationId,
+      dto,
+    );
     return { ok: true };
   }
 
@@ -57,12 +72,18 @@ export class AttendanceController {
     @Body() dto?: PunchDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.attendanceService.checkOut(membership.userId, membership.organizationId, dto);
+    await this.attendanceService.checkOut(
+      membership.userId,
+      membership.organizationId,
+      dto,
+    );
     return { ok: true };
   }
 
   @Get('settings')
-  async getSettings(@CurrentMembership() m: Membership | undefined): Promise<PublicAttendanceSettings> {
+  async getSettings(
+    @CurrentMembership() m: Membership | undefined,
+  ): Promise<PublicAttendanceSettings> {
     const membership = requireMembership(m);
     return this.attendanceService.getSettings(membership.organizationId);
   }
@@ -101,7 +122,11 @@ export class AttendanceController {
     @Body() dto: CreateFieldVisitDto,
   ): Promise<PublicFieldVisit> {
     const membership = requireMembership(m);
-    return this.attendanceService.startFieldVisit(membership.userId, membership.organizationId, dto);
+    return this.attendanceService.startFieldVisit(
+      membership.userId,
+      membership.organizationId,
+      dto,
+    );
   }
 
   @Patch('visits/:id/complete')
@@ -111,7 +136,12 @@ export class AttendanceController {
     @Body() dto: CompleteFieldVisitDto,
   ): Promise<PublicFieldVisit> {
     const membership = requireMembership(m);
-    return this.attendanceService.completeFieldVisit(membership.userId, membership.organizationId, id, dto);
+    return this.attendanceService.completeFieldVisit(
+      membership.userId,
+      membership.organizationId,
+      id,
+      dto,
+    );
   }
 
   @Get('month')
@@ -139,7 +169,11 @@ export class AttendanceController {
     @Body() dto: AttendanceCorrectionDto,
   ): Promise<{ ok: true }> {
     const membership = requireMembership(m);
-    await this.attendanceService.requestCorrection(membership.userId, membership.organizationId, dto);
+    await this.attendanceService.requestCorrection(
+      membership.userId,
+      membership.organizationId,
+      dto,
+    );
     return { ok: true };
   }
 }

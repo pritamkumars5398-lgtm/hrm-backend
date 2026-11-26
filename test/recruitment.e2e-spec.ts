@@ -38,7 +38,11 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -61,13 +65,32 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
     await prisma.candidate.deleteMany({});
     await prisma.invite.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -83,9 +106,41 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view', 'recruitment.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+            'recruitment.manage',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -224,14 +279,21 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
 
       // 2. Verify that Invite record exists
       const invites = await prisma.invite.findMany({
-        where: { organizationId: 'org-alderway', email: 'vikram.seth@example.com' },
+        where: {
+          organizationId: 'org-alderway',
+          email: 'vikram.seth@example.com',
+        },
       });
       expect(invites.length).toBe(1);
       expect(invites[0].status).toBe('PENDING');
 
       // 3. Verify that Employee record exists with correct job title & department (Active Employee / New Joiner)
       const employees = await prisma.employee.findMany({
-        where: { organizationId: 'org-alderway', firstName: 'Vikram', lastName: 'Seth' },
+        where: {
+          organizationId: 'org-alderway',
+          firstName: 'Vikram',
+          lastName: 'Seth',
+        },
       });
       expect(employees.length).toBe(1);
       expect(employees[0].jobTitle).toBe('Senior Frontend Architect');
@@ -302,7 +364,11 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
 
       // 3. Find the pending approval request
       const approvals = await prisma.approvalRequest.findMany({
-        where: { organizationId: 'org-alderway', sourceModule: 'Recruitment', sourceRecordId: draftJobId }
+        where: {
+          organizationId: 'org-alderway',
+          sourceModule: 'Recruitment',
+          sourceRecordId: draftJobId,
+        },
       });
       expect(approvals.length).toBe(1);
       expect(approvals[0].status).toBe('PENDING');
@@ -318,7 +384,9 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
         .expect(200);
 
       // 5. Verify the JobRequisition status is now OPEN
-      const openJob = await prisma.jobRequisition.findUnique({ where: { id: draftJobId } });
+      const openJob = await prisma.jobRequisition.findUnique({
+        where: { id: draftJobId },
+      });
       expect(openJob?.status).toBe('OPEN');
 
       // 6. Verify audit logs are written
@@ -327,8 +395,14 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
         orderBy: { timestamp: 'asc' },
       });
       expect(jobLogs.length).toBe(3);
-      expect(JSON.parse(jobLogs[0].details!)).toEqual({ title: 'Senior Frontend Architect', department: 'Engineering' });
-      expect(JSON.parse(jobLogs[1].details!)).toEqual({ title: 'Staff Security Engineer', department: 'Security' });
+      expect(JSON.parse(jobLogs[0].details!)).toEqual({
+        title: 'Senior Frontend Architect',
+        department: 'Engineering',
+      });
+      expect(JSON.parse(jobLogs[1].details!)).toEqual({
+        title: 'Staff Security Engineer',
+        department: 'Security',
+      });
       expect(JSON.parse(jobLogs[2].details!)).toEqual({ status: 'PENDING' });
 
       // Verify audit logs for Candidate
@@ -337,9 +411,15 @@ describe('Recruitment & Digital Onboarding (e2e)', () => {
         orderBy: { timestamp: 'asc' },
       });
       expect(candidateLogs.length).toBe(6);
-      expect(JSON.parse(candidateLogs[0].details!)).toEqual({ name: 'Vikram Seth', email: 'vikram.seth@example.com' });
+      expect(JSON.parse(candidateLogs[0].details!)).toEqual({
+        name: 'Vikram Seth',
+        email: 'vikram.seth@example.com',
+      });
       expect(JSON.parse(candidateLogs[4].details!)).toEqual({ stage: 'HIRED' });
-      expect(JSON.parse(candidateLogs[5].details!)).toEqual({ name: 'Vikram Seth Duplicate', email: 'vikram.seth@example.com' });
+      expect(JSON.parse(candidateLogs[5].details!)).toEqual({
+        name: 'Vikram Seth Duplicate',
+        email: 'vikram.seth@example.com',
+      });
     });
   });
 });

@@ -24,6 +24,8 @@ import { TravelModule } from './travel/travel.module';
 import { HelpdeskModule } from './helpdesk/helpdesk.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { ComplianceModule } from './compliance/compliance.module';
+import { SuperAdminModule } from './superadmin/superadmin.module';
+import { TicketsModule } from './tickets/tickets.module';
 import { HealthController } from './health/health.controller';
 
 /**
@@ -59,6 +61,8 @@ import { HealthController } from './health/health.controller';
     HelpdeskModule,
     OnboardingModule,
     ComplianceModule,
+    SuperAdminModule,
+    TicketsModule,
   ],
   controllers: [HealthController],
 })

@@ -43,7 +43,10 @@ function sanitizeDetails(details: any): any {
     const isSensitive = SENSITIVE_KEYS.some((sensitive) => {
       const lowerSensitive = sensitive.toLowerCase();
       const normalizedSensitive = lowerSensitive.replace(/[^a-z0-9]/g, '');
-      return lowerKey.includes(lowerSensitive) || normalizedKey.includes(normalizedSensitive);
+      return (
+        lowerKey.includes(lowerSensitive) ||
+        normalizedKey.includes(normalizedSensitive)
+      );
     });
     if (isSensitive) {
       sanitized[key] = '[REDACTED]';
@@ -64,7 +67,9 @@ export async function writeAuditLog(
     const user = await prisma.user.findUnique({ where: { id: params.userId } });
     const userEmail = user?.email || 'unknown';
 
-    const sanitizedDetails = params.details ? sanitizeDetails(params.details) : null;
+    const sanitizedDetails = params.details
+      ? sanitizeDetails(params.details)
+      : null;
 
     await prisma.auditLog.create({
       data: {

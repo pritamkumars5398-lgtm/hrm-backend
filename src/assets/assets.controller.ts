@@ -1,4 +1,14 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AssetsService } from './assets.service';
 import { CreateAssetDto, UpdateAssetStatusDto } from './dto/assets.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -24,7 +34,12 @@ export class AssetsController {
     @Body() dto: CreateAssetDto,
   ) {
     const membership = requireMembership(m);
-    return this.assetsService.createAsset(membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.assetsService.createAsset(
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Get()
@@ -36,7 +51,10 @@ export class AssetsController {
   @Get('my-assets')
   async listMyAssets(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.assetsService.listMyAssets(membership.organizationId, membership.userId);
+    return this.assetsService.listMyAssets(
+      membership.organizationId,
+      membership.userId,
+    );
   }
 
   @Patch(':id/status')
@@ -46,7 +64,13 @@ export class AssetsController {
     @Body() dto: UpdateAssetStatusDto,
   ) {
     const membership = requireMembership(m);
-    return this.assetsService.updateAssetStatus(id, membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.assetsService.updateAssetStatus(
+      id,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Delete(':id')
@@ -55,6 +79,11 @@ export class AssetsController {
     @Param('id') id: string,
   ) {
     const membership = requireMembership(m);
-    return this.assetsService.deleteAsset(id, membership.organizationId, membership.userId, membership.permissions);
+    return this.assetsService.deleteAsset(
+      id,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+    );
   }
 }

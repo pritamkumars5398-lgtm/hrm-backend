@@ -38,7 +38,11 @@ describe('Leave Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -58,13 +62,32 @@ describe('Leave Module (e2e)', () => {
     await prisma.document.deleteMany({});
     await prisma.auditLog.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -83,9 +106,40 @@ describe('Leave Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -253,7 +307,7 @@ describe('Leave Module (e2e)', () => {
           reason: 'Fever today',
         })
         .expect(201);
-      
+
       leaveRequestId = res.body.id;
     });
 
@@ -264,8 +318,12 @@ describe('Leave Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      const initialOnLeaveStat = initialDashboard.body.stats.find((s: any) => s.id === 'st-leave');
-      const initialOnLeaveCount = initialOnLeaveStat ? Number(initialOnLeaveStat.value) : 0;
+      const initialOnLeaveStat = initialDashboard.body.stats.find(
+        (s: any) => s.id === 'st-leave',
+      );
+      const initialOnLeaveCount = initialOnLeaveStat
+        ? Number(initialOnLeaveStat.value)
+        : 0;
 
       // 2. Get initial reports data
       const initialReports = await request(server())
@@ -291,7 +349,9 @@ describe('Leave Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const sickBalance = leaveData.body.balances.find((b: any) => b.type === 'SICK');
+      const sickBalance = leaveData.body.balances.find(
+        (b: any) => b.type === 'SICK',
+      );
       expect(sickBalance?.used).toBe(1);
 
       // B) Employee Profile: /employees/emp-4/leave should show approved leave
@@ -301,7 +361,9 @@ describe('Leave Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const approvedReq = employeeLeave.body.find((r: any) => r.id === leaveRequestId);
+      const approvedReq = employeeLeave.body.find(
+        (r: any) => r.id === leaveRequestId,
+      );
       expect(approvedReq).toBeDefined();
       expect(approvedReq.status).toBe('APPROVED');
 
@@ -315,7 +377,9 @@ describe('Leave Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const todayRecord = attendance.body.today.find((r: any) => r.employeeId === 'emp-4');
+      const todayRecord = attendance.body.today.find(
+        (r: any) => r.employeeId === 'emp-4',
+      );
       expect(todayRecord).toBeDefined();
       expect(todayRecord.status).toBe('LEAVE');
 
@@ -325,8 +389,12 @@ describe('Leave Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      const updatedOnLeaveStat = updatedDashboard.body.stats.find((s: any) => s.id === 'st-leave');
-      const updatedOnLeaveCount = updatedOnLeaveStat ? Number(updatedOnLeaveStat.value) : 0;
+      const updatedOnLeaveStat = updatedDashboard.body.stats.find(
+        (s: any) => s.id === 'st-leave',
+      );
+      const updatedOnLeaveCount = updatedOnLeaveStat
+        ? Number(updatedOnLeaveStat.value)
+        : 0;
       expect(updatedOnLeaveCount).toBe(initialOnLeaveCount + 1);
 
       // E) Reports: total leave days taken increases by 1
@@ -335,7 +403,9 @@ describe('Leave Module (e2e)', () => {
         .set('Cookie', hrCookie)
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
-      expect(updatedReports.body.leaveDaysTaken).toBe(initialLeaveDaysTaken + 1);
+      expect(updatedReports.body.leaveDaysTaken).toBe(
+        initialLeaveDaysTaken + 1,
+      );
     });
   });
 
@@ -438,7 +508,9 @@ describe('Leave Module (e2e)', () => {
         .expect(200);
 
       // Verify status is CANCELLED
-      const check = await prisma.leaveRequest.findUnique({ where: { id: leaveId } });
+      const check = await prisma.leaveRequest.findUnique({
+        where: { id: leaveId },
+      });
       expect(check?.status).toBe('CANCELLED');
     });
 
@@ -455,12 +527,16 @@ describe('Leave Module (e2e)', () => {
           reason: 'Direct decide sync test',
         })
         .expect(201);
-      
+
       const leaveId = leaveRes.body.id;
 
       // Verify that a PENDING ApprovalRequest is created in the approvals module
       const approvalPending = await prisma.approvalRequest.findFirst({
-        where: { organizationId: 'org-alderway', sourceModule: 'Leave', sourceRecordId: leaveId },
+        where: {
+          organizationId: 'org-alderway',
+          sourceModule: 'Leave',
+          sourceRecordId: leaveId,
+        },
       });
       expect(approvalPending).toBeDefined();
       expect(approvalPending?.status).toBe('PENDING');
@@ -541,7 +617,9 @@ describe('Leave Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const payslip = payrollRes.body.find((p: any) => p.employeeId === 'emp-4');
+      const payslip = payrollRes.body.find(
+        (p: any) => p.employeeId === 'emp-4',
+      );
       expect(payslip).toBeDefined();
       // July 2026 has 23 weekdays.
       // - 2026-07-06 is a holiday -> skipped (0 unpaid).

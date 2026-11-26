@@ -38,7 +38,11 @@ describe('Forms Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -52,13 +56,32 @@ describe('Forms Module (e2e)', () => {
     await prisma.formDefinition.deleteMany({});
     await prisma.formResponse.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -74,9 +97,27 @@ describe('Forms Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'forms.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: ['employees.*', 'forms.manage'],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: ['attendance.view', 'leave.view'],
+        },
       ],
     });
 
@@ -102,9 +143,25 @@ describe('Forms Module (e2e)', () => {
           description: 'Help us improve our development tooling.',
           category: 'Survey',
           fields: [
-            { id: 'f-1', label: 'Overall Tooling Satisfaction (1-5)', type: 'RATING', required: true },
-            { id: 'f-2', label: 'Primary Development Environment', type: 'SELECT', required: true, options: ['VS Code', 'IntelliJ', 'Neovim'] },
-            { id: 'f-3', label: 'Suggestions / Comments', type: 'TEXTAREA', required: false },
+            {
+              id: 'f-1',
+              label: 'Overall Tooling Satisfaction (1-5)',
+              type: 'RATING',
+              required: true,
+            },
+            {
+              id: 'f-2',
+              label: 'Primary Development Environment',
+              type: 'SELECT',
+              required: true,
+              options: ['VS Code', 'IntelliJ', 'Neovim'],
+            },
+            {
+              id: 'f-3',
+              label: 'Suggestions / Comments',
+              type: 'TEXTAREA',
+              required: false,
+            },
           ],
         })
         .expect(201);
@@ -158,7 +215,9 @@ describe('Forms Module (e2e)', () => {
 
       expect(res.body.length).toBe(1);
       expect(res.body[0].respondentName).toBe('Amit Patel');
-      expect(res.body[0].answers['f-3']).toBe('Please speed up the build pipeline.');
+      expect(res.body[0].answers['f-3']).toBe(
+        'Please speed up the build pipeline.',
+      );
     });
 
     it('allows managers to delete form definitions (which also purges submissions)', async () => {

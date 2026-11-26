@@ -1,8 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { toPublicEmployee, type PublicEmployee } from './employee.entity';
-import type { UpdateEmployeeDto, UpdateMyProfileDto } from './dto/update-employee.dto';
+import type {
+  UpdateEmployeeDto,
+  UpdateMyProfileDto,
+} from './dto/update-employee.dto';
 import { writeAuditLog } from '../common/audit-log';
 import { ModuleRef } from '@nestjs/core';
 import { ComplianceService } from '../compliance/compliance.service';
@@ -16,9 +23,14 @@ export class EmployeesService {
     private readonly moduleRef: ModuleRef,
   ) {}
 
-  private async triggerComplianceScan(employeeId: string, organizationId: string) {
+  private async triggerComplianceScan(
+    employeeId: string,
+    organizationId: string,
+  ) {
     try {
-      const complianceService = this.moduleRef.get(ComplianceService, { strict: false });
+      const complianceService = this.moduleRef.get(ComplianceService, {
+        strict: false,
+      });
       await complianceService.evalApplicability(employeeId, organizationId);
     } catch (err) {
       console.error('Failed to trigger compliance scan:', err);
@@ -84,10 +96,7 @@ export class EmployeesService {
       // no deletedAt filter
     } else {
       // Default to ACTIVE (match both null and unset fields)
-      where.OR = [
-        { deletedAt: null },
-        { deletedAt: { isSet: false } },
-      ];
+      where.OR = [{ deletedAt: null }, { deletedAt: { isSet: false } }];
     }
 
     const paginated = await paginate<Employee>(this.prisma.employee, {
@@ -163,7 +172,10 @@ export class EmployeesService {
     );
   }
 
-  async findByUserId(userId: string, organizationId: string): Promise<PublicEmployee> {
+  async findByUserId(
+    userId: string,
+    organizationId: string,
+  ): Promise<PublicEmployee> {
     let employee = await this.prisma.employee.findUnique({
       where: {
         userId_organizationId: {
@@ -190,7 +202,9 @@ export class EmployeesService {
       });
 
       if (!user || !membership) {
-        throw new NotFoundException('User profile or workspace membership not found.');
+        throw new NotFoundException(
+          'User profile or workspace membership not found.',
+        );
       }
 
       employee = await this.prisma.employee.create({
@@ -245,7 +259,11 @@ export class EmployeesService {
     );
   }
 
-  async updateMe(userId: string, organizationId: string, patch: UpdateMyProfileDto): Promise<PublicEmployee> {
+  async updateMe(
+    userId: string,
+    organizationId: string,
+    patch: UpdateMyProfileDto,
+  ): Promise<PublicEmployee> {
     const existing = await this.prisma.employee.findUnique({
       where: { userId_organizationId: { userId, organizationId } },
     });
@@ -256,8 +274,12 @@ export class EmployeesService {
     const updated = await this.prisma.employee.update({
       where: { id: existing.id },
       data: {
-        ...(patch.contactNumber !== undefined ? { contactNumber: patch.contactNumber.trim() } : {}),
-        ...(patch.homeAddress !== undefined ? { homeAddress: patch.homeAddress.trim() } : {}),
+        ...(patch.contactNumber !== undefined
+          ? { contactNumber: patch.contactNumber.trim() }
+          : {}),
+        ...(patch.homeAddress !== undefined
+          ? { homeAddress: patch.homeAddress.trim() }
+          : {}),
       },
     });
 
@@ -284,9 +306,18 @@ export class EmployeesService {
   }
 
   /** Edits an HR record. Org-scoped: you can only touch your own company's people. */
-  async update(id: string, organizationId: string, patch: UpdateEmployeeDto, callerUserId: string): Promise<PublicEmployee> {
+  async update(
+    id: string,
+    organizationId: string,
+    patch: UpdateEmployeeDto,
+    callerUserId: string,
+  ): Promise<PublicEmployee> {
     const existing = await this.prisma.employee.findUnique({ where: { id } });
-    if (!existing || existing.organizationId !== organizationId || existing.deletedAt) {
+    if (
+      !existing ||
+      existing.organizationId !== organizationId ||
+      existing.deletedAt
+    ) {
       throw new NotFoundException('That employee no longer exists.');
     }
 
@@ -296,12 +327,15 @@ export class EmployeesService {
     if (patch.firstName !== undefined) data.firstName = patch.firstName;
     if (patch.lastName !== undefined) data.lastName = patch.lastName;
     if (patch.employeeId !== undefined) data.employeeId = patch.employeeId;
-    if (patch.contactNumber !== undefined) data.contactNumber = patch.contactNumber;
+    if (patch.contactNumber !== undefined)
+      data.contactNumber = patch.contactNumber;
     if (patch.homeAddress !== undefined) data.homeAddress = patch.homeAddress;
     if (patch.jobTitle !== undefined) data.jobTitle = patch.jobTitle;
     if (patch.department !== undefined) data.department = patch.department;
-    if (patch.employmentType !== undefined) data.employmentType = patch.employmentType;
-    if (patch.workLocation !== undefined) data.workLocation = patch.workLocation;
+    if (patch.employmentType !== undefined)
+      data.employmentType = patch.employmentType;
+    if (patch.workLocation !== undefined)
+      data.workLocation = patch.workLocation;
     if (patch.dob !== undefined) data.dob = patch.dob;
     if (patch.gender !== undefined) data.gender = patch.gender;
     if (patch.startDate) data.startDate = new Date(patch.startDate);
@@ -310,11 +344,21 @@ export class EmployeesService {
       // nobody can be their own manager.
       if (patch.managerId) {
         if (patch.managerId === id) {
-          throw new BadRequestException('An employee cannot be their own manager.');
+          throw new BadRequestException(
+            'An employee cannot be their own manager.',
+          );
         }
-        const manager = await this.prisma.employee.findUnique({ where: { id: patch.managerId } });
-        if (!manager || manager.organizationId !== organizationId || manager.deletedAt) {
-          throw new BadRequestException('That manager could not be found in this company.');
+        const manager = await this.prisma.employee.findUnique({
+          where: { id: patch.managerId },
+        });
+        if (
+          !manager ||
+          manager.organizationId !== organizationId ||
+          manager.deletedAt
+        ) {
+          throw new BadRequestException(
+            'That manager could not be found in this company.',
+          );
         }
       }
       data.managerId = patch.managerId || null;
@@ -361,9 +405,17 @@ export class EmployeesService {
    * and are managed separately in Team Members (§9) — deleting an Employee record
    * does not revoke portal access.
    */
-  async remove(id: string, organizationId: string, callerUserId: string): Promise<void> {
+  async remove(
+    id: string,
+    organizationId: string,
+    callerUserId: string,
+  ): Promise<void> {
     const existing = await this.prisma.employee.findUnique({ where: { id } });
-    if (!existing || existing.organizationId !== organizationId || existing.deletedAt) {
+    if (
+      !existing ||
+      existing.organizationId !== organizationId ||
+      existing.deletedAt
+    ) {
       throw new NotFoundException('That employee no longer exists.');
     }
 
@@ -372,7 +424,10 @@ export class EmployeesService {
     // now references a deleted record. Reassignment policy (skip-level? none?)
     // is a real product decision, deliberately left for the Attendance/Leave/
     // Performance "my reports" work that actually depends on it (Phase 3 §4).
-    await this.prisma.employee.update({ where: { id }, data: { deletedAt: new Date() } });
+    await this.prisma.employee.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
 
     // Write Audit Log
     await writeAuditLog(this.prisma, {
@@ -392,10 +447,19 @@ export class EmployeesService {
    * called when removing someone's Membership, so offboarding retires both
    * their portal access and their HR record together (§1.3).
    */
-  async deactivateForUser(userId: string, organizationId: string, callerUserId: string): Promise<void> {
-    const existing = await this.prisma.employee.findFirst({ where: { userId, organizationId } });
+  async deactivateForUser(
+    userId: string,
+    organizationId: string,
+    callerUserId: string,
+  ): Promise<void> {
+    const existing = await this.prisma.employee.findFirst({
+      where: { userId, organizationId },
+    });
     if (existing && !existing.deletedAt) {
-      await this.prisma.employee.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
+      await this.prisma.employee.update({
+        where: { id: existing.id },
+        data: { deletedAt: new Date() },
+      });
       await writeAuditLog(this.prisma, {
         organizationId,
         userId: callerUserId,
@@ -403,7 +467,10 @@ export class EmployeesService {
         resource: 'Employee',
         resourceId: existing.id,
         result: 'ALLOW',
-        details: { deactivatedViaTeamOffboarding: true, employeeId: existing.employeeId },
+        details: {
+          deactivatedViaTeamOffboarding: true,
+          employeeId: existing.employeeId,
+        },
       });
     }
   }
@@ -421,8 +488,14 @@ export class EmployeesService {
   }
 
   /** Batched lookup: employee.id -> their manager's display name, via managerId. */
-  private async managerNamesFor(employees: Array<{ id: string; managerId: string | null }>): Promise<Map<string, string>> {
-    const managerIds = [...new Set(employees.map((e) => e.managerId).filter((id): id is string => !!id))];
+  private async managerNamesFor(
+    employees: Array<{ id: string; managerId: string | null }>,
+  ): Promise<Map<string, string>> {
+    const managerIds = [
+      ...new Set(
+        employees.map((e) => e.managerId).filter((id): id is string => !!id),
+      ),
+    ];
     if (managerIds.length === 0) return new Map();
 
     const managers = await this.prisma.employee.findMany({
@@ -430,7 +503,9 @@ export class EmployeesService {
       select: { id: true, firstName: true, lastName: true, deletedAt: true },
     });
     const nameByManagerId = new Map(
-      managers.filter((m) => !m.deletedAt).map((m) => [m.id, `${m.firstName} ${m.lastName}`.trim()]),
+      managers
+        .filter((m) => !m.deletedAt)
+        .map((m) => [m.id, `${m.firstName} ${m.lastName}`.trim()]),
     );
 
     const result = new Map<string, string>();

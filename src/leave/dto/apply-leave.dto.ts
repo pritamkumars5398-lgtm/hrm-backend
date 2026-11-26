@@ -1,4 +1,10 @@
-import { IsIn, IsString, MinLength, IsBoolean, IsOptional } from 'class-validator';
+import {
+  IsIn,
+  IsString,
+  MinLength,
+  IsBoolean,
+  IsOptional,
+} from 'class-validator';
 import { LEAVE_TYPES } from '../leave.entity';
 
 export class ApplyLeaveDto {

@@ -38,7 +38,11 @@ describe('Performance Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -59,13 +63,32 @@ describe('Performance Module (e2e)', () => {
     await prisma.auditLog.deleteMany({});
     await prisma.appraisalCycle.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -81,9 +104,41 @@ describe('Performance Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view', 'performance.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+            'performance.manage',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -214,7 +269,13 @@ describe('Performance Module (e2e)', () => {
       goalId = res.body.records[0].goals[0].id;
 
       // Verify audit log for goal creation
-      const logs = await prisma.auditLog.findMany({ where: { organizationId: 'org-alderway', resource: 'Goal', action: 'CREATE' } });
+      const logs = await prisma.auditLog.findMany({
+        where: {
+          organizationId: 'org-alderway',
+          resource: 'Goal',
+          action: 'CREATE',
+        },
+      });
       expect(logs.length).toBe(1);
       expect(JSON.parse(logs[0].details!)).toEqual({ title: 'Master NestJS' });
     });
@@ -237,7 +298,13 @@ describe('Performance Module (e2e)', () => {
       expect(res.body.records[0].goals[0].progress).toBe(75);
 
       // Verify audit log for progress update
-      const updateLogs = await prisma.auditLog.findMany({ where: { organizationId: 'org-alderway', resource: 'Goal', action: 'UPDATE' } });
+      const updateLogs = await prisma.auditLog.findMany({
+        where: {
+          organizationId: 'org-alderway',
+          resource: 'Goal',
+          action: 'UPDATE',
+        },
+      });
       expect(updateLogs.length).toBe(1);
       expect(JSON.parse(updateLogs[0].details!)).toEqual({ progress: 75 });
     });
@@ -275,11 +342,19 @@ describe('Performance Module (e2e)', () => {
       expect(perfData.body.records[0].rating).toBe(4);
       expect(perfData.body.records[0].reviews.length).toBe(1);
       expect(perfData.body.records[0].reviews[0].rating).toBe(4);
-      expect(perfData.body.records[0].reviews[0].summary).toBe('Excellent technical capabilities');
+      expect(perfData.body.records[0].reviews[0].summary).toBe(
+        'Excellent technical capabilities',
+      );
       expect(perfData.body.summary.avgRating).toBe(4.0);
 
       // Verify audit log for review submission
-      const reviewLogs = await prisma.auditLog.findMany({ where: { organizationId: 'org-alderway', resource: 'Review', action: 'CREATE' } });
+      const reviewLogs = await prisma.auditLog.findMany({
+        where: {
+          organizationId: 'org-alderway',
+          resource: 'Review',
+          action: 'CREATE',
+        },
+      });
       expect(reviewLogs.length).toBe(1);
       expect(JSON.parse(reviewLogs[0].details!)).toEqual({ rating: 4 });
 
@@ -298,7 +373,9 @@ describe('Performance Module (e2e)', () => {
         .set('X-Workspace-Id', 'org-alderway')
         .expect(200);
 
-      const perfStat = dashboard.body.stats.find((s: any) => s.id === 'st-performance');
+      const perfStat = dashboard.body.stats.find(
+        (s: any) => s.id === 'st-performance',
+      );
       expect(perfStat).toBeDefined();
       expect(perfStat.value).toBe('4.0 / 5');
       expect(perfStat.delta).toBe('1 of 2 reviewed');

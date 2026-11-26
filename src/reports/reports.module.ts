@@ -10,4 +10,3 @@ import { AuthModule } from '../auth/auth.module';
   providers: [ReportsService],
 })
 export class ReportsModule {}
-

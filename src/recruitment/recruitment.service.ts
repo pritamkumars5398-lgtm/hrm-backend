@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvitesService } from '../invites/invites.service';
@@ -7,7 +13,11 @@ import { writeAuditLog } from '../common/audit-log';
 import type { CreateJobDto, CreateCandidateDto } from './dto/recruitment.dto';
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('recruitment.manage') || permissions.includes('recruitment.*');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('recruitment.manage') ||
+    permissions.includes('recruitment.*')
+  );
 }
 
 function canView(permissions: string[]): boolean {
@@ -28,9 +38,16 @@ export class RecruitmentService {
     private readonly approvalsService: ApprovalsService,
   ) {}
 
-  async createJob(organizationId: string, userId: string, permissions: string[], dto: CreateJobDto) {
+  async createJob(
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+    dto: CreateJobDto,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage job requisitions.');
+      throw new ForbiddenException(
+        'You do not have permission to manage job requisitions.',
+      );
     }
 
     const status = dto.status || 'OPEN';
@@ -61,9 +78,16 @@ export class RecruitmentService {
     return job;
   }
 
-  async submitRequisition(id: string, organizationId: string, userId: string, permissions: string[]) {
+  async submitRequisition(
+    id: string,
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage job requisitions.');
+      throw new ForbiddenException(
+        'You do not have permission to manage job requisitions.',
+      );
     }
 
     const job = await this.prisma.jobRequisition.findUnique({ where: { id } });
@@ -72,7 +96,9 @@ export class RecruitmentService {
     }
 
     if (job.status !== 'DRAFT') {
-      throw new BadRequestException('Only draft job requisitions can be submitted for approval.');
+      throw new BadRequestException(
+        'Only draft job requisitions can be submitted for approval.',
+      );
     }
 
     const updated = await this.prisma.jobRequisition.update({
@@ -104,7 +130,9 @@ export class RecruitmentService {
 
   async listJobs(organizationId: string, permissions: string[]) {
     if (!canView(permissions)) {
-      throw new ForbiddenException('You do not have permission to view job requisitions.');
+      throw new ForbiddenException(
+        'You do not have permission to view job requisitions.',
+      );
     }
 
     return this.prisma.jobRequisition.findMany({
@@ -113,16 +141,25 @@ export class RecruitmentService {
     });
   }
 
-  async createCandidate(organizationId: string, userId: string, permissions: string[], dto: CreateCandidateDto) {
+  async createCandidate(
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+    dto: CreateCandidateDto,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage candidates.');
+      throw new ForbiddenException(
+        'You do not have permission to manage candidates.',
+      );
     }
 
     const job = await this.prisma.jobRequisition.findUnique({
       where: { id: dto.requisitionId },
     });
     if (!job || job.organizationId !== organizationId) {
-      throw new NotFoundException('The specified job requisition does not exist.');
+      throw new NotFoundException(
+        'The specified job requisition does not exist.',
+      );
     }
 
     const candidate = await this.prisma.candidate.create({
@@ -153,7 +190,9 @@ export class RecruitmentService {
 
   async listCandidates(organizationId: string, permissions: string[]) {
     if (!canView(permissions)) {
-      throw new ForbiddenException('You do not have permission to view candidates.');
+      throw new ForbiddenException(
+        'You do not have permission to view candidates.',
+      );
     }
 
     return this.prisma.candidate.findMany({
@@ -167,10 +206,13 @@ export class RecruitmentService {
     organizationId: string,
     userId: string,
     permissions: string[],
-    stage: 'APPLIED' | 'SCREENED' | 'INTERVIEW' | 'OFFERED' | 'HIRED' | 'REJECTED',
+    stage:
+      'APPLIED' | 'SCREENED' | 'INTERVIEW' | 'OFFERED' | 'HIRED' | 'REJECTED',
   ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage candidates.');
+      throw new ForbiddenException(
+        'You do not have permission to manage candidates.',
+      );
     }
 
     const candidate = await this.prisma.candidate.findUnique({ where: { id } });
@@ -196,7 +238,12 @@ export class RecruitmentService {
         await this.invitesService.create({
           organizationId,
           email: candidate.email,
-          permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'],
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
           invitedBy: userId,
           source: 'employee-management',
           firstName,
@@ -235,10 +282,28 @@ export class RecruitmentService {
 
               // Pre-populate default onboarding tasks
               const defaultTasks = [
-                { title: 'Verify Aadhaar & PAN card', category: 'HR', description: 'Upload and verify government identity cards.' },
-                { title: 'Sign Employment Contract', category: 'EMPLOYEE', description: 'Read and sign the physical/digital employment contract.' },
-                { title: 'Provision Laptop & IT Access', category: 'IT', description: 'Assign work laptop and set up Google Workspace/Active Directory accounts.' },
-                { title: 'Schedule Team Introduction', category: 'MANAGER', description: 'Orient new hire to the department teammates.' },
+                {
+                  title: 'Verify Aadhaar & PAN card',
+                  category: 'HR',
+                  description: 'Upload and verify government identity cards.',
+                },
+                {
+                  title: 'Sign Employment Contract',
+                  category: 'EMPLOYEE',
+                  description:
+                    'Read and sign the physical/digital employment contract.',
+                },
+                {
+                  title: 'Provision Laptop & IT Access',
+                  category: 'IT',
+                  description:
+                    'Assign work laptop and set up Google Workspace/Active Directory accounts.',
+                },
+                {
+                  title: 'Schedule Team Introduction',
+                  category: 'MANAGER',
+                  description: 'Orient new hire to the department teammates.',
+                },
               ];
 
               await Promise.all(
@@ -272,10 +337,15 @@ export class RecruitmentService {
         }
       } catch (err) {
         // Propagate conflict or validation exception directly
-        if (err instanceof ConflictException || err instanceof BadRequestException) {
+        if (
+          err instanceof ConflictException ||
+          err instanceof BadRequestException
+        ) {
           throw err;
         }
-        throw new BadRequestException(err instanceof Error ? err.message : String(err));
+        throw new BadRequestException(
+          err instanceof Error ? err.message : String(err),
+        );
       }
     }
 

@@ -1,4 +1,9 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -6,7 +11,11 @@ import { writeAuditLog } from '../common/audit-log';
 import type { CreateAssetDto, UpdateAssetStatusDto } from './dto/assets.dto';
 
 function canManage(permissions: string[]): boolean {
-  return permissions.includes('*') || permissions.includes('assets.manage') || permissions.includes('employees.manage');
+  return (
+    permissions.includes('*') ||
+    permissions.includes('assets.manage') ||
+    permissions.includes('employees.manage')
+  );
 }
 
 @Injectable()
@@ -16,19 +25,32 @@ export class AssetsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async createAsset(organizationId: string, userId: string, permissions: string[], dto: CreateAssetDto) {
+  async createAsset(
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+    dto: CreateAssetDto,
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage assets.');
+      throw new ForbiddenException(
+        'You do not have permission to manage assets.',
+      );
     }
 
-    const tag = dto.assetTag?.trim() || `AST-${dto.category.slice(0, 3).toUpperCase()}-${Math.floor(10 + Math.random() * 90)}`;
-    const serial = dto.serialNumber?.trim() || `SN${Math.floor(100000 + Math.random() * 900000)}`;
+    const tag =
+      dto.assetTag?.trim() ||
+      `AST-${dto.category.slice(0, 3).toUpperCase()}-${Math.floor(10 + Math.random() * 90)}`;
+    const serial =
+      dto.serialNumber?.trim() ||
+      `SN${Math.floor(100000 + Math.random() * 900000)}`;
 
     const existingTag = await this.prisma.asset.findFirst({
       where: { organizationId, assetTag: tag },
     });
     if (existingTag) {
-      throw new ConflictException(`An asset with Tag "${tag}" already exists in this workspace.`);
+      throw new ConflictException(
+        `An asset with Tag "${tag}" already exists in this workspace.`,
+      );
     }
 
     if (dto.serialNumber?.trim()) {
@@ -36,7 +58,9 @@ export class AssetsService {
         where: { organizationId, serialNumber: dto.serialNumber.trim() },
       });
       if (existingSerial) {
-        throw new ConflictException(`An asset with Serial Number "${dto.serialNumber.trim()}" already exists in this workspace.`);
+        throw new ConflictException(
+          `An asset with Serial Number "${dto.serialNumber.trim()}" already exists in this workspace.`,
+        );
       }
     }
 
@@ -60,7 +84,11 @@ export class AssetsService {
       resource: 'Asset',
       resourceId: asset.id,
       result: 'ALLOW',
-      details: { name: asset.name, category: asset.category, assetTag: asset.assetTag },
+      details: {
+        name: asset.name,
+        category: asset.category,
+        assetTag: asset.assetTag,
+      },
     });
 
     return asset;
@@ -79,7 +107,9 @@ export class AssetsService {
 
     return assets.map((asset) => {
       const emp = employees.find((e) => e.id === asset.assignedToId);
-      const assignedTo = emp ? `${emp.firstName} ${emp.lastName}` : 'Unassigned';
+      const assignedTo = emp
+        ? `${emp.firstName} ${emp.lastName}`
+        : 'Unassigned';
       return {
         id: asset.id,
         assetTag: asset.assetTag,
@@ -127,7 +157,9 @@ export class AssetsService {
     dto: UpdateAssetStatusDto,
   ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage assets.');
+      throw new ForbiddenException(
+        'You do not have permission to manage assets.',
+      );
     }
 
     const asset = await this.prisma.asset.findUnique({ where: { id } });
@@ -139,10 +171,18 @@ export class AssetsService {
 
     if (dto.status === 'ASSIGNED') {
       if (!dto.assignedToId) {
-        throw new NotFoundException('assignedToId is required when status is ASSIGNED.');
+        throw new NotFoundException(
+          'assignedToId is required when status is ASSIGNED.',
+        );
       }
-      const employee = await this.prisma.employee.findUnique({ where: { id: dto.assignedToId } });
-      if (!employee || employee.organizationId !== organizationId || employee.deletedAt) {
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: dto.assignedToId },
+      });
+      if (
+        !employee ||
+        employee.organizationId !== organizationId ||
+        employee.deletedAt
+      ) {
         throw new NotFoundException('Employee not found.');
       }
       assignedToId = dto.assignedToId;
@@ -167,7 +207,9 @@ export class AssetsService {
 
     // Notify the assigned employee
     if (dto.status === 'ASSIGNED' && assignedToId) {
-      const emp = await this.prisma.employee.findUnique({ where: { id: assignedToId } });
+      const emp = await this.prisma.employee.findUnique({
+        where: { id: assignedToId },
+      });
       if (emp?.userId) {
         await this.notifications.create({
           userId: emp.userId,
@@ -183,9 +225,16 @@ export class AssetsService {
     return updated;
   }
 
-  async deleteAsset(id: string, organizationId: string, userId: string, permissions: string[]) {
+  async deleteAsset(
+    id: string,
+    organizationId: string,
+    userId: string,
+    permissions: string[],
+  ) {
     if (!canManage(permissions)) {
-      throw new ForbiddenException('You do not have permission to manage assets.');
+      throw new ForbiddenException(
+        'You do not have permission to manage assets.',
+      );
     }
 
     const asset = await this.prisma.asset.findUnique({ where: { id } });

@@ -38,7 +38,11 @@ describe('Payroll and Payslips Module (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     await app.init();
 
@@ -58,13 +62,32 @@ describe('Payroll and Payslips Module (e2e)', () => {
     await prisma.document.deleteMany({});
     await prisma.auditLog.deleteMany({});
 
-    const passwordHash = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+    const passwordHash =
+      '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
     await prisma.user.createMany({
       data: [
-        { id: 'usr-1', email: 'hr@demo.com', name: 'Marta Lindqvist', avatarInitials: 'ML', passwordHash },
-        { id: 'usr-2', email: 'owner@demo.com', name: 'Priya Nair', avatarInitials: 'PN', passwordHash },
-        { id: 'usr-4', email: 'employee@demo.com', name: 'Amit Patel', avatarInitials: 'AP', passwordHash },
+        {
+          id: 'usr-1',
+          email: 'hr@demo.com',
+          name: 'Marta Lindqvist',
+          avatarInitials: 'ML',
+          passwordHash,
+        },
+        {
+          id: 'usr-2',
+          email: 'owner@demo.com',
+          name: 'Priya Nair',
+          avatarInitials: 'PN',
+          passwordHash,
+        },
+        {
+          id: 'usr-4',
+          email: 'employee@demo.com',
+          name: 'Amit Patel',
+          avatarInitials: 'AP',
+          passwordHash,
+        },
       ],
     });
 
@@ -80,9 +103,41 @@ describe('Payroll and Payslips Module (e2e)', () => {
 
     await prisma.membership.createMany({
       data: [
-        { id: 'mem-1', userId: 'usr-1', organizationId: 'org-alderway', jobTitle: 'HR Manager', permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite', 'team.view', 'payroll.manage'] },
-        { id: 'mem-2', userId: 'usr-2', organizationId: 'org-alderway', jobTitle: 'Founder & CEO', permissions: ['*'] },
-        { id: 'mem-4', userId: 'usr-4', organizationId: 'org-alderway', jobTitle: 'Software Engineer', permissions: ['attendance.view', 'leave.view', 'performance.view', 'documents.view'] },
+        {
+          id: 'mem-1',
+          userId: 'usr-1',
+          organizationId: 'org-alderway',
+          jobTitle: 'HR Manager',
+          permissions: [
+            'employees.*',
+            'attendance.*',
+            'leave.*',
+            'documents.*',
+            'reports.view',
+            'team.invite',
+            'team.view',
+            'payroll.manage',
+          ],
+        },
+        {
+          id: 'mem-2',
+          userId: 'usr-2',
+          organizationId: 'org-alderway',
+          jobTitle: 'Founder & CEO',
+          permissions: ['*'],
+        },
+        {
+          id: 'mem-4',
+          userId: 'usr-4',
+          organizationId: 'org-alderway',
+          jobTitle: 'Software Engineer',
+          permissions: [
+            'attendance.view',
+            'leave.view',
+            'performance.view',
+            'documents.view',
+          ],
+        },
       ],
     });
 
@@ -241,7 +296,12 @@ describe('Payroll and Payslips Module (e2e)', () => {
       expect(submitRes.body.status).toBe('PENDING_APPROVAL');
 
       const approval = await prisma.approvalRequest.findFirst({
-        where: { organizationId: 'org-alderway', sourceModule: 'Payroll', sourceRecordId: submitRes.body.id, status: 'PENDING' },
+        where: {
+          organizationId: 'org-alderway',
+          sourceModule: 'Payroll',
+          sourceRecordId: submitRes.body.id,
+          status: 'PENDING',
+        },
       });
       expect(approval).toBeDefined();
 
@@ -264,13 +324,20 @@ describe('Payroll and Payslips Module (e2e)', () => {
         .patch(`/approvals/${approval?.id}/decide`)
         .set('Cookie', ownerCookie)
         .set('X-Workspace-Id', 'org-alderway')
-        .send({ status: 'REJECTED', rejectionReason: 'Incorrect bonus calculations' })
+        .send({
+          status: 'REJECTED',
+          rejectionReason: 'Incorrect bonus calculations',
+        })
         .expect(200);
 
       // Verify status is back to DRAFT and notes contain rejection message
-      const rejectedPayslip = await prisma.payslip.findUnique({ where: { id: submitRes.body.id } });
+      const rejectedPayslip = await prisma.payslip.findUnique({
+        where: { id: submitRes.body.id },
+      });
       expect(rejectedPayslip?.status).toBe('DRAFT');
-      expect(rejectedPayslip?.notes).toContain('Rejected: Incorrect bonus calculations');
+      expect(rejectedPayslip?.notes).toContain(
+        'Rejected: Incorrect bonus calculations',
+      );
 
       // 3. Edit draft
       const editRes = await request(server())
@@ -290,7 +357,12 @@ describe('Payroll and Payslips Module (e2e)', () => {
       expect(submitRes2.body.status).toBe('PENDING_APPROVAL');
 
       const approval2 = await prisma.approvalRequest.findFirst({
-        where: { organizationId: 'org-alderway', sourceModule: 'Payroll', sourceRecordId: submitRes.body.id, status: 'PENDING' },
+        where: {
+          organizationId: 'org-alderway',
+          sourceModule: 'Payroll',
+          sourceRecordId: submitRes.body.id,
+          status: 'PENDING',
+        },
       });
       expect(approval2).toBeDefined();
 
@@ -303,13 +375,16 @@ describe('Payroll and Payslips Module (e2e)', () => {
         .expect(200);
 
       // Verify status is FINALIZED and snapshot values are populated
-      const finalizedPayslip = await prisma.payslip.findUnique({ where: { id: submitRes.body.id } });
+      const finalizedPayslip = await prisma.payslip.findUnique({
+        where: { id: submitRes.body.id },
+      });
       expect(finalizedPayslip?.status).toBe('FINALIZED');
       expect(finalizedPayslip?.snapshot).toBeDefined();
       expect(finalizedPayslip?.snapshot?.basic).toBe(50000);
       expect(finalizedPayslip?.snapshot?.lopDeduction).toBeDefined();
       expect(finalizedPayslip?.snapshot?.netSalary).toBeCloseTo(
-        finalizedPayslip!.snapshot!.grossEarnings - finalizedPayslip!.snapshot!.totalDeductions,
+        finalizedPayslip!.snapshot!.grossEarnings -
+          finalizedPayslip!.snapshot!.totalDeductions,
         2,
       );
 

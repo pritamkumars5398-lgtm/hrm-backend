@@ -12,7 +12,11 @@ export type PublicSalaryStructure = {
   createdByUserId: string;
 };
 
-export function grossOf(s: { basic: number; hra: number; otherAllowance: number }): number {
+export function grossOf(s: {
+  basic: number;
+  hra: number;
+  otherAllowance: number;
+}): number {
   return s.basic + s.hra + s.otherAllowance;
 }
 
@@ -53,5 +57,7 @@ export function structureForMonth<T extends { effectiveFrom: string }>(
   const monthEnd = `${month}-31`;
   const candidates = history.filter((s) => s.effectiveFrom <= monthEnd);
   if (candidates.length === 0) return null;
-  return candidates.reduce((latest, s) => (s.effectiveFrom > latest.effectiveFrom ? s : latest));
+  return candidates.reduce((latest, s) =>
+    s.effectiveFrom > latest.effectiveFrom ? s : latest,
+  );
 }

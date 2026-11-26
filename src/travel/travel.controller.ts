@@ -1,6 +1,19 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { TravelService } from './travel.service';
-import { CreateTravelRequestDto, UpdateTravelBookingDto, CancelTravelDto } from './dto/travel.dto';
+import {
+  CreateTravelRequestDto,
+  UpdateTravelBookingDto,
+  CancelTravelDto,
+} from './dto/travel.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PermissionsGuard } from '../common/permissions.guard';
 import { CurrentMembership } from '../common/current-membership.decorator';
@@ -24,19 +37,29 @@ export class TravelController {
     @Body() dto: CreateTravelRequestDto,
   ) {
     const membership = requireMembership(m);
-    return this.travelService.createTravel(membership.organizationId, membership.userId, dto);
+    return this.travelService.createTravel(
+      membership.organizationId,
+      membership.userId,
+      dto,
+    );
   }
 
   @Get()
   async listTravel(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.travelService.listTravel(membership.organizationId, membership.userId);
+    return this.travelService.listTravel(
+      membership.organizationId,
+      membership.userId,
+    );
   }
 
   @Get('all')
   async listAllTravel(@CurrentMembership() m: Membership | undefined) {
     const membership = requireMembership(m);
-    return this.travelService.listAll(membership.organizationId, membership.permissions);
+    return this.travelService.listAll(
+      membership.organizationId,
+      membership.permissions,
+    );
   }
 
   @Patch(':id/booking')
@@ -46,7 +69,13 @@ export class TravelController {
     @Body() dto: UpdateTravelBookingDto,
   ) {
     const membership = requireMembership(m);
-    return this.travelService.updateBooking(id, membership.organizationId, membership.userId, membership.permissions, dto);
+    return this.travelService.updateBooking(
+      id,
+      membership.organizationId,
+      membership.userId,
+      membership.permissions,
+      dto,
+    );
   }
 
   @Patch(':id/cancel')
@@ -56,6 +85,11 @@ export class TravelController {
     @Body() dto: CancelTravelDto,
   ) {
     const membership = requireMembership(m);
-    return this.travelService.cancelTravel(id, membership.organizationId, membership.userId, dto);
+    return this.travelService.cancelTravel(
+      id,
+      membership.organizationId,
+      membership.userId,
+      dto,
+    );
   }
 }

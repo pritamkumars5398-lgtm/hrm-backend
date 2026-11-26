@@ -50,7 +50,8 @@ async function ensureMongoDB(): Promise<void> {
         const { MongoClient } = await import('mongodb');
         const client = await MongoClient.connect(embeddedUri);
         const db = client.db('keystone');
-        const DEMO_HASH = '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
+        const DEMO_HASH =
+          '$2b$10$S/JdXTN6BjYEEZaW0FBE5OXgZZ/LGyayrkC6fTZN28BhqIXAXAriC';
 
         await (db.collection('User') as any).deleteMany({});
         await (db.collection('User') as any).insertMany([
@@ -63,7 +64,7 @@ async function ensureMongoDB(): Promise<void> {
             name: 'HR Manager',
             avatarInitials: 'HR',
             fcmTokens: [],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'usr-2',
@@ -74,7 +75,7 @@ async function ensureMongoDB(): Promise<void> {
             name: 'Owner User',
             avatarInitials: 'OU',
             fcmTokens: [],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'usr-3',
@@ -85,7 +86,7 @@ async function ensureMongoDB(): Promise<void> {
             name: 'Line Manager',
             avatarInitials: 'LM',
             fcmTokens: [],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'usr-4',
@@ -96,8 +97,8 @@ async function ensureMongoDB(): Promise<void> {
             name: 'Amit Patel',
             avatarInitials: 'AP',
             fcmTokens: [],
-            createdAt: new Date()
-          }
+            createdAt: new Date(),
+          },
         ]);
 
         await (db.collection('Organization') as any).updateOne(
@@ -112,10 +113,10 @@ async function ensureMongoDB(): Promise<void> {
               officeName: 'Alderway HQ',
               geofenceEnabled: false,
               geofenceRadiusMeters: 250,
-              createdAt: new Date()
-            }
+              createdAt: new Date(),
+            },
           },
-          { upsert: true }
+          { upsert: true },
         );
 
         await (db.collection('Membership') as any).deleteMany({});
@@ -135,9 +136,9 @@ async function ensureMongoDB(): Promise<void> {
               'team.invite',
               'team.view',
               'payroll.*',
-              'compliance.*'
+              'compliance.*',
             ],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'mem-2',
@@ -146,7 +147,7 @@ async function ensureMongoDB(): Promise<void> {
             organizationId: 'org-alderway',
             jobTitle: 'Founder & CEO',
             permissions: ['*'],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'mem-3',
@@ -158,9 +159,9 @@ async function ensureMongoDB(): Promise<void> {
               'attendance.view',
               'leave.approve',
               'performance.view',
-              'documents.view'
+              'documents.view',
             ],
-            createdAt: new Date()
+            createdAt: new Date(),
           },
           {
             _id: 'mem-4',
@@ -173,10 +174,10 @@ async function ensureMongoDB(): Promise<void> {
               'leave.view',
               'documents.view',
               'timesheets.view',
-              'helpdesk.view'
+              'helpdesk.view',
             ],
-            createdAt: new Date()
-          }
+            createdAt: new Date(),
+          },
         ]);
 
         await (db.collection('Employee') as any).updateOne(
@@ -195,15 +196,20 @@ async function ensureMongoDB(): Promise<void> {
               employmentType: 'FULL_TIME',
               workLocation: 'Andheri East, Mumbai',
               contactNumber: '+91 98201 44510',
-              createdAt: new Date()
-            }
+              createdAt: new Date(),
+            },
           },
-          { upsert: true }
+          { upsert: true },
         );
-        logger.log('Embedded MongoDB pre-seeded with demo accounts successfully.');
+        logger.log(
+          'Embedded MongoDB pre-seeded with demo accounts successfully.',
+        );
         await client.close();
       } catch (seedErr) {
-        logger.warn('Failed to pre-seed embedded MongoDB: ' + (seedErr instanceof Error ? seedErr.message : String(seedErr)));
+        logger.warn(
+          'Failed to pre-seed embedded MongoDB: ' +
+            (seedErr instanceof Error ? seedErr.message : String(seedErr)),
+        );
       }
     } catch (err) {
       logger.warn(
@@ -239,7 +245,7 @@ function checkPortInUse(port: number): Promise<boolean> {
   };
 
   return Promise.all([check('127.0.0.1'), check('::1')]).then(
-    ([res1, res2]) => res1 || res2
+    ([res1, res2]) => res1 || res2,
   );
 }
 
@@ -247,10 +253,18 @@ async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
   const inUse = await checkPortInUse(port);
   if (inUse) {
-    console.log(`\n================================================================`);
-    console.log(` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`);
-    console.log(` (No second terminal needed. You can close this terminal window).`);
-    console.log(`================================================================\n`);
+    console.log(
+      `\n================================================================`,
+    );
+    console.log(
+      ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
+    );
+    console.log(
+      ` (No second terminal needed. You can close this terminal window).`,
+    );
+    console.log(
+      `================================================================\n`,
+    );
     process.exit(0);
   }
 
@@ -292,10 +306,18 @@ async function bootstrap() {
     await app.listen(port);
   } catch (err: any) {
     if (err?.code === 'EADDRINUSE') {
-      console.log(`\n================================================================`);
-      console.log(` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`);
-      console.log(` (No second terminal needed. You can close this terminal window).`);
-      console.log(`================================================================\n`);
+      console.log(
+        `\n================================================================`,
+      );
+      console.log(
+        ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
+      );
+      console.log(
+        ` (No second terminal needed. You can close this terminal window).`,
+      );
+      console.log(
+        `================================================================\n`,
+      );
       process.exit(0);
     }
     throw err;
@@ -303,4 +325,3 @@ async function bootstrap() {
 }
 
 void bootstrap();
-

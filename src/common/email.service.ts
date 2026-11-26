@@ -12,13 +12,19 @@ export class EmailService {
   }
 
   private initializeTransporter() {
-    const host = this.configService.get<string>('SMTP_HOST') || 'smtp.gmail.com';
-    const port = parseInt(this.configService.get<string>('SMTP_PORT') || '587', 10);
+    const host =
+      this.configService.get<string>('SMTP_HOST') || 'smtp.gmail.com';
+    const port = parseInt(
+      this.configService.get<string>('SMTP_PORT') || '587',
+      10,
+    );
     const user = this.configService.get<string>('SMTP_USER');
     const pass = this.configService.get<string>('SMTP_PASS');
 
     if (!user || !pass) {
-      this.logger.warn('SMTP_USER or SMTP_PASS not configured. Outbound emails will be disabled.');
+      this.logger.warn(
+        'SMTP_USER or SMTP_PASS not configured. Outbound emails will be disabled.',
+      );
       return;
     }
 
@@ -30,14 +36,21 @@ export class EmailService {
     });
   }
 
-  async sendInvite(to: string, name: string, link: string, tempPassword?: string | null): Promise<boolean> {
+  async sendInvite(
+    to: string,
+    name: string,
+    link: string,
+    tempPassword?: string | null,
+  ): Promise<boolean> {
     if (!this.transporter) {
       this.logger.warn(`Email not sent to ${to} — SMTP not configured.`);
       return false;
     }
 
     const displayName = name || to.split('@')[0];
-    const fromAddress = this.configService.get<string>('SMTP_FROM') || `Keystone HRM <${this.configService.get('SMTP_USER')}>`;
+    const fromAddress =
+      this.configService.get<string>('SMTP_FROM') ||
+      `Keystone HRM <${this.configService.get('SMTP_USER')}>`;
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -73,10 +86,14 @@ export class EmailService {
                   <td style="padding:20px 24px;">
                     <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#5a8a6a;text-transform:uppercase;letter-spacing:0.08em;">Your login email</p>
                     <p style="margin:0 0 16px;font-size:15px;font-weight:600;color:#1e3a2f;">${to}</p>
-                    ${tempPassword ? `
+                    ${
+                      tempPassword
+                        ? `
                     <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#5a8a6a;text-transform:uppercase;letter-spacing:0.08em;">Temporary password</p>
                     <p style="margin:0;font-size:22px;font-weight:700;color:#1e3a2f;letter-spacing:0.12em;font-family:monospace;">${tempPassword}</p>
-                    ` : ''}
+                    `
+                        : ''
+                    }
                   </td>
                 </tr>
               </table>
@@ -120,7 +137,9 @@ export class EmailService {
       this.logger.log(`Invite email successfully sent to ${to}`);
       return true;
     } catch (error) {
-      this.logger.error(`Failed to send invite email to ${to}: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.error(
+        `Failed to send invite email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return false;
     }
   }

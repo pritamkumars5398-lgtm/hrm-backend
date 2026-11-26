@@ -6,11 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ApprovalsModule } from '../approvals/approvals.module';
 
 @Module({
-  imports: [
-    AuthModule,
-    NotificationsModule,
-    forwardRef(() => ApprovalsModule),
-  ],
+  imports: [AuthModule, NotificationsModule, forwardRef(() => ApprovalsModule)],
   controllers: [ComplianceController],
   providers: [ComplianceService],
   exports: [ComplianceService],

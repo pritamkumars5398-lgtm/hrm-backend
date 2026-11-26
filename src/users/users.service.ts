@@ -41,7 +41,14 @@ const SEED_MEMBERSHIPS = [
     userId: 'usr-1',
     organizationId: 'org-alderway',
     jobTitle: 'HR Manager',
-    permissions: ['employees.*', 'attendance.*', 'leave.*', 'documents.*', 'reports.view', 'team.invite'],
+    permissions: [
+      'employees.*',
+      'attendance.*',
+      'leave.*',
+      'documents.*',
+      'reports.view',
+      'team.invite',
+    ],
   },
   {
     id: 'mem-2',
@@ -55,7 +62,12 @@ const SEED_MEMBERSHIPS = [
     userId: 'usr-3',
     organizationId: 'org-alderway',
     jobTitle: 'Engineering Manager',
-    permissions: ['attendance.view', 'leave.approve', 'performance.view', 'documents.view'],
+    permissions: [
+      'attendance.view',
+      'leave.approve',
+      'performance.view',
+      'documents.view',
+    ],
   },
   {
     id: 'mem-4',
@@ -91,77 +103,110 @@ export class UsersService implements OnModuleInit {
       const passwordHash = await bcrypt.hash(DEMO_PASSWORD, BCRYPT_ROUNDS);
 
       for (const seed of SEED_USERS) {
-        const existing = await this.prisma.user.findUnique({ where: { id: seed.id } }).catch(() => null);
+        const existing = await this.prisma.user
+          .findUnique({ where: { id: seed.id } })
+          .catch(() => null);
         if (!existing) {
-          await this.prisma.user.create({ data: { ...seed, passwordHash } }).catch((err) => {
-            if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
-              throw err;
-            }
-          });
+          await this.prisma.user
+            .create({ data: { ...seed, passwordHash } })
+            .catch((err) => {
+              if (
+                !String(err).includes('replica set') &&
+                !String(err).includes('P2031')
+              ) {
+                throw err;
+              }
+            });
         }
       }
 
       for (const mem of SEED_MEMBERSHIPS) {
-        const existing = await this.prisma.membership.findUnique({ where: { id: mem.id } }).catch(() => null);
+        const existing = await this.prisma.membership
+          .findUnique({ where: { id: mem.id } })
+          .catch(() => null);
         if (existing) {
           // Re-assert permissions so preset changes land on restart.
-          await this.prisma.membership.update({
-            where: { id: mem.id },
-            data: { permissions: [...mem.permissions] },
-          }).catch((err) => {
-            if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
-              throw err;
-            }
-          });
+          await this.prisma.membership
+            .update({
+              where: { id: mem.id },
+              data: { permissions: [...mem.permissions] },
+            })
+            .catch((err) => {
+              if (
+                !String(err).includes('replica set') &&
+                !String(err).includes('P2031')
+              ) {
+                throw err;
+              }
+            });
         } else {
-          await this.prisma.membership.create({
-            data: { ...mem, permissions: [...mem.permissions] },
-          }).catch((err) => {
-            if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
-              throw err;
-            }
-          });
+          await this.prisma.membership
+            .create({
+              data: { ...mem, permissions: [...mem.permissions] },
+            })
+            .catch((err) => {
+              if (
+                !String(err).includes('replica set') &&
+                !String(err).includes('P2031')
+              ) {
+                throw err;
+              }
+            });
         }
       }
 
-      const existingEmp4 = await this.prisma.employee.findFirst({
-        where: { userId: 'usr-4', organizationId: 'org-alderway' },
-      }).catch(() => null);
+      const existingEmp4 = await this.prisma.employee
+        .findFirst({
+          where: { userId: 'usr-4', organizationId: 'org-alderway' },
+        })
+        .catch(() => null);
       if (!existingEmp4) {
-        await this.prisma.employee.create({
-          data: {
-            id: 'emp-4',
-            organizationId: 'org-alderway',
-            userId: 'usr-4',
-            firstName: 'Amit',
-            lastName: 'Patel',
-            employeeId: 'EMP-004',
-            department: 'Engineering',
-            jobTitle: 'Software Engineer',
-            employmentType: 'Full-time',
-            workLocation: 'Andheri East, Mumbai',
-            contactNumber: '+91 98204 51120',
-            startDate: new Date('2024-04-08T00:00:00Z'),
-          },
-        }).catch((err) => {
-          if (!String(err).includes('replica set') && !String(err).includes('P2031')) {
-            throw err;
-          }
-        });
+        await this.prisma.employee
+          .create({
+            data: {
+              id: 'emp-4',
+              organizationId: 'org-alderway',
+              userId: 'usr-4',
+              firstName: 'Amit',
+              lastName: 'Patel',
+              employeeId: 'EMP-004',
+              department: 'Engineering',
+              jobTitle: 'Software Engineer',
+              employmentType: 'Full-time',
+              workLocation: 'Andheri East, Mumbai',
+              contactNumber: '+91 98204 51120',
+              startDate: new Date('2024-04-08T00:00:00Z'),
+            },
+          })
+          .catch((err) => {
+            if (
+              !String(err).includes('replica set') &&
+              !String(err).includes('P2031')
+            ) {
+              throw err;
+            }
+          });
       }
 
-      this.logger.log(`Seeded ${SEED_USERS.length} demo accounts and memberships`);
+      this.logger.log(
+        `Seeded ${SEED_USERS.length} demo accounts and memberships`,
+      );
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       if (!msg.includes('replica set') && !msg.includes('P2031')) {
-        this.logger.error('Skipped demo seeding — check MONGO_URI / network.', msg);
+        this.logger.error(
+          'Skipped demo seeding — check MONGO_URI / network.',
+          msg,
+        );
       }
     }
   }
 
   async findById(id: string): Promise<User | null> {
     try {
-      return (await this.prisma.user.findUnique({ where: { id } })) as User | null;
+      return await this.prisma.user.findUnique({
+        where: { id },
+      });
     } catch (err) {
       PrismaService.rethrowDbError(err);
     }
@@ -169,9 +214,9 @@ export class UsersService implements OnModuleInit {
 
   async findByEmail(email: string): Promise<User | null> {
     try {
-      return (await this.prisma.user.findUnique({
+      return await this.prisma.user.findUnique({
         where: { email: this.normaliseEmail(email) },
-      })) as User | null;
+      });
     } catch (err) {
       PrismaService.rethrowDbError(err);
     }
@@ -212,16 +257,18 @@ export class UsersService implements OnModuleInit {
     requiresPasswordReset?: boolean;
   }): Promise<User> {
     try {
-      return (await this.prisma.user.create({
+      return await this.prisma.user.create({
         data: {
           id: `usr-${randomUUID().slice(0, 8)}`,
           email: this.normaliseEmail(params.email),
-          passwordHash: params.password ? await bcrypt.hash(params.password, BCRYPT_ROUNDS) : '',
+          passwordHash: params.password
+            ? await bcrypt.hash(params.password, BCRYPT_ROUNDS)
+            : '',
           requiresPasswordReset: params.requiresPasswordReset ?? false,
           name: params.name.trim(),
           avatarInitials: this.initialsOf(params.name),
         },
-      })) as User;
+      });
     } catch (err) {
       PrismaService.rethrowDbError(err);
     }
@@ -299,7 +346,10 @@ export class UsersService implements OnModuleInit {
    * deleting the `User` (the old behaviour) would kill their login for every
    * other company they belong to — this deletes just the `Membership` row.
    */
-  async removeMembership(userId: string, organizationId: string): Promise<void> {
+  async removeMembership(
+    userId: string,
+    organizationId: string,
+  ): Promise<void> {
     try {
       await this.prisma.membership.delete({
         where: { userId_organizationId: { userId, organizationId } },
@@ -312,7 +362,10 @@ export class UsersService implements OnModuleInit {
   /** Overwrites a membership's granular permission list wholesale — a revision,
    *  not a merge, matching how the invite form's role preset already works
    *  (pick a starting point, adjust individual keys, save the whole list). */
-  async updateMembershipPermissions(membershipId: string, permissions: string[]): Promise<void> {
+  async updateMembershipPermissions(
+    membershipId: string,
+    permissions: string[],
+  ): Promise<void> {
     try {
       await this.prisma.membership.update({
         where: { id: membershipId },

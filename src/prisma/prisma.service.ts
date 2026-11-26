@@ -8,7 +8,10 @@ import {
 import { PrismaClient, Prisma } from '@prisma/client';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
@@ -52,7 +55,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     // Prisma raw-query errors (code P2010) and network timeouts all contain
     // 'Server selection timeout' or 'No connection could be made'.
     const isConnErr =
-      (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2010') ||
+      (err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2010') ||
       msg.includes('Server selection timeout') ||
       msg.includes('No connection could be made') ||
       msg.includes('ECONNREFUSED');

@@ -34,7 +34,10 @@ export async function paginate<T>(
   let limit = defaultLimit;
 
   if (options.limit !== undefined && options.limit !== null) {
-    limit = typeof options.limit === 'number' ? options.limit : parseInt(options.limit, 10);
+    limit =
+      typeof options.limit === 'number'
+        ? options.limit
+        : parseInt(options.limit, 10);
     if (isNaN(limit) || limit <= 0) {
       throw new BadRequestException('Invalid limit parameter.');
     }
@@ -71,10 +74,13 @@ export async function paginate<T>(
   let cursorCondition: any = null;
   if (cursorData) {
     const operator = isDesc ? 'lt' : 'gt';
-    
+
     // Parse sort value if it was serialized from a Date object
     let cursorSortValue = cursorData.sortValue;
-    if (typeof cursorSortValue === 'string' && !isNaN(Date.parse(cursorSortValue))) {
+    if (
+      typeof cursorSortValue === 'string' &&
+      !isNaN(Date.parse(cursorSortValue))
+    ) {
       const date = new Date(cursorSortValue);
       if (date.toISOString() === cursorSortValue) {
         cursorSortValue = date;
@@ -96,26 +102,16 @@ export async function paginate<T>(
 
   // Combine standard organization-scoping and filters with the cursor condition
   const queryWhere = {
-    AND: [
-      options.where,
-      cursorCondition,
-    ].filter(Boolean),
+    AND: [options.where, cursorCondition].filter(Boolean),
   };
-
-
 
   // Fetch limit + 1 records using take to determine hasNextPage
   const records = await prismaModel.findMany({
     where: queryWhere,
     take: limit + 1,
-    orderBy: [
-      { [sortField]: sortDirection },
-      { id: sortDirection },
-    ],
+    orderBy: [{ [sortField]: sortDirection }, { id: sortDirection }],
     ...(options.select ? { select: options.select } : {}),
   });
-
-
 
   const hasNextPage = records.length > limit;
   const data = records.slice(0, limit);

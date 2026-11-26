@@ -1,4 +1,12 @@
-import { IsEmail, IsInt, IsIn, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsInt,
+  IsIn,
+  IsOptional,
+  IsString,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreateJobDto {
   @IsString()
@@ -48,9 +56,17 @@ export class CreateCandidateDto {
   requisitionId!: string;
 }
 
-const STAGES = ['APPLIED', 'SCREENED', 'INTERVIEW', 'OFFERED', 'HIRED', 'REJECTED'] as const;
+const STAGES = [
+  'APPLIED',
+  'SCREENED',
+  'INTERVIEW',
+  'OFFERED',
+  'HIRED',
+  'REJECTED',
+] as const;
 
 export class UpdateCandidateStageDto {
   @IsIn(STAGES, { message: 'Invalid candidate stage.' })
-  stage!: 'APPLIED' | 'SCREENED' | 'INTERVIEW' | 'OFFERED' | 'HIRED' | 'REJECTED';
+  stage!:
+    'APPLIED' | 'SCREENED' | 'INTERVIEW' | 'OFFERED' | 'HIRED' | 'REJECTED';
 }

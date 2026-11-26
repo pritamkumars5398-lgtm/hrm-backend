@@ -23,8 +23,19 @@ export type PublicEmployee = {
   location: string;
   joinedAt: string;
   managerName: string | null;
-  employmentHistory: Array<{ id: string; date: string; title: string; detail: string }>;
-  documents: Array<{ id: string; name: string; category: string; uploadedAt: string; sizeKb: number }>;
+  employmentHistory: Array<{
+    id: string;
+    date: string;
+    title: string;
+    detail: string;
+  }>;
+  documents: Array<{
+    id: string;
+    name: string;
+    category: string;
+    uploadedAt: string;
+    sizeKb: number;
+  }>;
   // Raw stored fields, so the edit form can populate real values (name is display-only).
   firstName: string;
   lastName: string;
@@ -91,7 +102,9 @@ export function toPublicEmployee(
         id: `${employee.id}-joined`,
         date: joinedAt,
         title: 'Joined the company',
-        detail: employee.jobTitle ? `Started as ${employee.jobTitle}.` : 'Joined the company.',
+        detail: employee.jobTitle
+          ? `Started as ${employee.jobTitle}.`
+          : 'Joined the company.',
       },
     ],
     documents: [],

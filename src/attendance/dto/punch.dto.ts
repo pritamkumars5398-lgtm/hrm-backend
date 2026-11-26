@@ -1,6 +1,21 @@
-import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
-export const PUNCH_METHODS = ['MOBILE', 'WEB', 'SELFIE', 'BIOMETRIC', 'FIELD'] as const;
+export const PUNCH_METHODS = [
+  'MOBILE',
+  'WEB',
+  'SELFIE',
+  'BIOMETRIC',
+  'FIELD',
+] as const;
 export type PunchMethod = (typeof PUNCH_METHODS)[number];
 
 export class PunchDto {
@@ -118,4 +133,3 @@ export class CompleteFieldVisitDto {
   @MaxLength(500)
   notes?: string;
 }
-
