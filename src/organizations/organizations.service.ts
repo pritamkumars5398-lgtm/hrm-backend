@@ -196,10 +196,20 @@ export class OrganizationsService implements OnModuleInit {
       throw new ConflictException('User not found.');
     }
 
+    const idSuffix = randomUUID().slice(0, 8);
+    const orgId = `org-${idSuffix}`;
+    const baseSlug = params.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const slug = `${baseSlug || 'company'}-${idSuffix}`;
+
     const organization = (await this.prisma.organization.create({
       data: {
-        id: `org-${randomUUID().slice(0, 8)}`,
+        id: orgId,
         name: params.name.trim(),
+        slug,
         address: params.address.trim(),
         industry: params.industry,
         ownerId: params.userId,
