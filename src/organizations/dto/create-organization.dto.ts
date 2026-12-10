@@ -22,7 +22,8 @@ export class UpdateOrganizationDto {
   address?: string;
 
   @IsOptional()
-  @IsIn(INDUSTRIES, { message: 'Choose an industry.' })
+  @IsString()
+  @MinLength(2, { message: 'Choose an industry.' })
   industry?: string;
 
   // '' clears it (no notification email configured). Validated as a real email
@@ -48,6 +49,35 @@ export class UpdateOrganizationDto {
   @IsArray()
   @IsString({ each: true })
   attendanceHolidays?: string[];
+
+  @IsOptional() @IsString() legalName?: string;
+  @IsOptional() @IsString() brandName?: string;
+  @IsOptional() @IsString() logo?: string;
+  @IsOptional() @IsString() companyType?: string;
+  @IsOptional() @IsString() size?: string;
+  @IsOptional() @IsString() website?: string;
+  @IsOptional() @IsString() companyEmail?: string;
+  @IsOptional() @IsString() companyPhone?: string;
+  @IsOptional() @IsString() addressLine1?: string;
+  @IsOptional() @IsString() addressLine2?: string;
+  @IsOptional() @IsString() city?: string;
+  @IsOptional() @IsString() state?: string;
+  @IsOptional() @IsString() pinCode?: string;
+  @IsOptional() @IsString() country?: string;
+  @IsOptional() @IsString() panNumber?: string;
+  @IsOptional() @IsString() gstNumber?: string;
+  @IsOptional() @IsString() cinNumber?: string;
+  @IsOptional() @IsString() tanNumber?: string;
+  @IsOptional() @IsString() pfNumber?: string;
+  @IsOptional() @IsString() esiNumber?: string;
+  @IsOptional() @IsString() ptNumber?: string;
+  @IsOptional() @IsArray() @IsString({ each: true }) departments?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) designations?: string[];
+  @IsOptional() @IsArray() @IsString({ each: true }) workingDays?: string[];
+  @IsOptional() @IsString() timeZone?: string;
+  @IsOptional() @IsString() financialYearStart?: string;
+  @IsOptional() @IsString() currency?: string;
+  @IsOptional() @IsArray() @IsString({ each: true }) enabledModules?: string[];
 }
 
 export class CreateOrganizationDto {

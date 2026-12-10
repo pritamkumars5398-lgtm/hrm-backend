@@ -21,6 +21,8 @@ model User {
   requiresPasswordReset Boolean @default(false)
   name           String
   avatarInitials String
+  phone          String?
+  designation    String?
   createdAt      DateTime @default(now())
   // FCM registration tokens — one per browser/device the user has registered
   // push on. A plain array, not a separate model: nothing else ever queries
@@ -156,6 +158,55 @@ model Organization {
   tags                 String[]  @default([])
   deletedAt            DateTime?
   isDemo               Boolean?  @default(false)
+
+  // Company Registration & Onboarding Extended Profile (optional, backward-compatible)
+  legalName            String?
+  brandName            String?
+  companyType          String?   // Private Limited | LLP | Partnership | Proprietorship | Public Limited | NGO/Trust | Other
+  yearEstablished      Int?
+  companyEmail         String?
+  companyPhone         String?
+  addressLine1         String?
+  addressLine2         String?
+  pinCode              String?
+  workLocations        Json?     // Array of { name?, addressLine1, addressLine2?, city, state, pinCode, country }
+
+  // Statutory Registration Numbers (India)
+  panNumber            String?
+  cinNumber            String?
+  tanNumber            String?
+  pfNumber             String?
+  esiNumber            String?
+  ptNumber             String?
+
+  // Workforce & HR Setup
+  currentEmployees     Int?
+  expectedEmployees12m Int?
+  departmentCount      Int?
+  employmentTypes      String[]  @default([])
+  departments          String[]  @default([])
+  designations         String[]  @default([])
+  workingDays          String[]  @default(["Mon", "Tue", "Wed", "Thu", "Fri"])
+  timeZone             String?   @default("Asia/Kolkata")
+  financialYearStart   String?   @default("April")
+  currency             String?   @default("INR")
+  attendanceMethods    String[]  @default([])
+  pfApplicable         Boolean?  @default(false)
+  esiApplicable        Boolean?  @default(false)
+  ptApplicable         Boolean?  @default(false)
+  tdsApplicable        Boolean?  @default(false)
+
+  // Modules, Plan & Trial Tracking
+  enabledModules              String[]  @default([])
+  currentHrTool               String?
+  mainGoal                    String?
+  referralSource              String?
+  planId                      String?
+  trialStartsAt               DateTime?
+  trialEndsAt                 DateTime?
+  onboardingCompleted         Boolean?  @default(false)
+  onboardingChecklistDismissed Boolean? @default(false)
+  source                      String?   @default("self-signup")
 
   @@index([status])
   @@index([plan])
@@ -1140,6 +1191,32 @@ model PlatformSetting {
   allowedLoginAttempts  Int      @default(5)
   restoreWindowDays     Int      @default(30)
   updatedAt             DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @map("_id")
+  userId    String
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model EmailOtp {
+  id         String    @id @map("_id")
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  attempts   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
 }
 
 

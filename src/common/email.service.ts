@@ -18,12 +18,16 @@ export class EmailService {
       this.configService.get<string>('SMTP_PORT') || '587',
       10,
     );
-    const user = this.configService.get<string>('SMTP_USER');
-    const pass = this.configService.get<string>('SMTP_PASS');
+    const user =
+      this.configService.get<string>('SMTP_USER') ||
+      this.configService.get<string>('EMAIL_USER');
+    const pass =
+      this.configService.get<string>('SMTP_PASS') ||
+      this.configService.get<string>('EMAIL_PASS');
 
     if (!user || !pass) {
       this.logger.warn(
-        'SMTP_USER or SMTP_PASS not configured. Outbound emails will be disabled.',
+        'SMTP_USER/EMAIL_USER or SMTP_PASS/EMAIL_PASS not configured. Outbound emails will be disabled.',
       );
       return;
     }
@@ -50,7 +54,7 @@ export class EmailService {
     const displayName = name || to.split('@')[0];
     const fromAddress =
       this.configService.get<string>('SMTP_FROM') ||
-      `Keystone HRM <${this.configService.get('SMTP_USER')}>`;
+      `Keystone HRM <${this.configService.get('SMTP_USER') || this.configService.get('EMAIL_USER')}>`;
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -139,6 +143,157 @@ export class EmailService {
     } catch (error) {
       this.logger.error(
         `Failed to send invite email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Sends a welcome email to a newly registered company owner.
+   * Safe no-op (logs warning and returns false) when SMTP is not configured.
+   */
+  async sendWelcomeEmail(
+    to: string,
+    name: string,
+    companyName: string,
+    dashboardUrl: string,
+  ): Promise<boolean> {
+    if (!this.transporter) {
+      this.logger.warn(
+        `Welcome email not sent to ${to} — SMTP not configured. (TODO: set SMTP_USER/SMTP_PASS)`,
+      );
+      return false;
+    }
+
+    const fromAddress =
+      this.configService.get<string>('SMTP_FROM') ||
+      `Keystone HRM <${this.configService.get('SMTP_USER') || this.configService.get('EMAIL_USER')}>`;
+
+    try {
+      await this.transporter.sendMail({
+        from: fromAddress,
+        to,
+        subject: `Welcome to Keystone HRM — ${companyName} is live`,
+        html: `
+          <div style="font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:32px 24px;background:#fbfbfa;color:#1c1d1a;">
+            <div style="background:#1f4d3f;color:#fff;padding:24px 28px;border-radius:12px 12px 0 0;">
+              <p style="margin:0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;opacity:0.85;">Keystone HRM</p>
+              <h1 style="margin:8px 0 0;font-size:22px;font-weight:600;">Welcome, ${name}</h1>
+            </div>
+            <div style="background:#ffffff;padding:28px;border:1px solid #e4e4e1;border-top:none;border-radius:0 0 12px 12px;">
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Your workspace for <strong>${companyName}</strong> is live on a 14-day free trial.
+              </p>
+              <p style="margin:0 0 22px;font-size:14px;color:#6b6d66;line-height:1.6;">
+                Your leave policy, work week, and payroll defaults have been seeded so you can start inviting your HR team and employees right away.
+              </p>
+              <a href="${dashboardUrl}" style="display:inline-block;background:#1f4d3f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;font-size:14px;">
+                Open your dashboard &rarr;
+              </a>
+            </div>
+          </div>
+        `,
+        text: `Welcome ${name},\n\nYour workspace for ${companyName} is live on Keystone HRM.\nOpen your dashboard: ${dashboardUrl}`,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to send welcome email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Sends a 6-digit email verification OTP during registration.
+   */
+  async sendOtpEmail(to: string, name: string, otp: string): Promise<boolean> {
+    if (!this.transporter) {
+      this.logger.warn(
+        `OTP email not sent to ${to} — SMTP not configured.`,
+      );
+      return false;
+    }
+
+    const fromAddress =
+      this.configService.get<string>('SMTP_FROM') ||
+      `Keystone HRM <${this.configService.get('SMTP_USER') || this.configService.get('EMAIL_USER')}>`;
+
+    try {
+      await this.transporter.sendMail({
+        from: fromAddress,
+        to,
+        subject: `${otp} is your Keystone verification code`,
+        html: `
+          <div style="font-family:Inter,Arial,sans-serif;max-width:500px;margin:0 auto;padding:28px 24px;background:#fbfbfa;color:#1c1d1a;">
+            <div style="background:#ffffff;padding:28px;border:1px solid #e4e4e1;border-radius:12px;">
+              <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#1f4d3f;text-transform:uppercase;letter-spacing:0.08em;">Keystone Verification</p>
+              <h2 style="margin:0 0 12px;font-size:20px;">Verify your work email</h2>
+              <p style="margin:0 0 18px;font-size:14px;color:#6b6d66;">Hi ${name || 'there'}, enter this 6-digit code to verify your email address. It expires in 10 minutes.</p>
+              <div style="background:#e8efeb;color:#163a2f;padding:16px;border-radius:8px;text-align:center;font-size:28px;font-weight:700;letter-spacing:0.25em;font-family:monospace;">
+                ${otp}
+              </div>
+            </div>
+          </div>
+        `,
+        text: `Your Keystone verification code is ${otp}. It expires in 10 minutes.`,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to send OTP email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * Sends a single-use, 30-minute password reset link.
+   */
+  async sendPasswordResetEmail(
+    to: string,
+    name: string,
+    resetUrl: string,
+  ): Promise<boolean> {
+    if (!this.transporter) {
+      this.logger.warn(
+        `Password reset email not sent to ${to} — SMTP not configured.`,
+      );
+      return false;
+    }
+
+    const fromAddress =
+      this.configService.get<string>('SMTP_FROM') ||
+      `Keystone HRM <${this.configService.get('SMTP_USER') || this.configService.get('EMAIL_USER')}>`;
+
+    try {
+      await this.transporter.sendMail({
+        from: fromAddress,
+        to,
+        subject: 'Reset your Keystone HRM password',
+        html: `
+          <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;background:#fbfbfa;color:#1c1d1a;">
+            <div style="background:#ffffff;padding:28px;border:1px solid #e4e4e1;border-radius:12px;">
+              <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#1f4d3f;text-transform:uppercase;letter-spacing:0.08em;">Keystone Security</p>
+              <h2 style="margin:0 0 12px;font-size:20px;">Reset your password</h2>
+              <p style="margin:0 0 20px;font-size:14px;color:#6b6d66;line-height:1.6;">
+                Hi ${name || 'there'}, click the button below to choose a new password. This link is single-use and expires in 30 minutes.
+              </p>
+              <a href="${resetUrl}" style="display:inline-block;background:#1f4d3f;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;font-size:14px;">
+                Reset password &rarr;
+              </a>
+              <p style="margin:20px 0 0;font-size:12px;color:#6b6d66;">
+                If you didn't request this, you can safely ignore this email.
+              </p>
+            </div>
+          </div>
+        `,
+        text: `Hi ${name || 'there'},\n\nReset your Keystone password using this single-use link (expires in 30 minutes):\n${resetUrl}`,
+      });
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to send password reset email to ${to}: ${error instanceof Error ? error.message : String(error)}`,
       );
       return false;
     }

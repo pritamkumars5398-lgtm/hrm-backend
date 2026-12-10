@@ -185,9 +185,13 @@ export class PermissionsGuard implements CanActivate {
         });
       }
 
-      // 1. Expired past grace => Read-Only workspace mode
+      // 1. Expired past grace (or lapsed trial) => Read-Only workspace mode
+      const isTrialLapsed =
+        org.status === 'trial' &&
+        org.trialEndsAt &&
+        new Date(org.trialEndsAt).getTime() < Date.now();
       if (
-        org.status === 'expired' &&
+        (org.status === 'expired' || isTrialLapsed) &&
         request.method !== 'GET' &&
         request.method !== 'HEAD' &&
         request.method !== 'OPTIONS'
@@ -216,7 +220,9 @@ export class PermissionsGuard implements CanActivate {
           ? PERMISSION_TO_FEATURE[requiredPermission]
           : undefined);
 
-      if (featureToCheck) {
+      const isCompanyOwner =
+        userProfile.membership.permissions?.includes('*') ?? false;
+      if (featureToCheck && !isCompanyOwner && org.status !== 'trial') {
         const allowed = hasFeature(org, featureToCheck);
         if (!allowed) {
           throw new ForbiddenException({

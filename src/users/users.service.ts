@@ -312,7 +312,15 @@ export class UsersService implements OnModuleInit {
       const orgIds = memberships.map((m) => m.organizationId);
       const orgs = await this.prisma.organization.findMany({
         where: { id: { in: orgIds } },
-        select: { id: true, name: true },
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          plan: true,
+          trialEndsAt: true,
+          onboardingCompleted: true,
+          onboardingChecklistDismissed: true,
+        },
       });
 
       return memberships.map((m) => {
@@ -320,6 +328,11 @@ export class UsersService implements OnModuleInit {
         return {
           ...m,
           organizationName: org?.name ?? 'Unknown Company',
+          organizationStatus: org?.status ?? 'active',
+          plan: org?.plan ?? 'silver',
+          trialEndsAt: org?.trialEndsAt ?? null,
+          onboardingCompleted: org?.onboardingCompleted ?? false,
+          onboardingChecklistDismissed: org?.onboardingChecklistDismissed ?? false,
         };
       });
     } catch (err) {

@@ -93,6 +93,34 @@ export class OrganizationsService implements OnModuleInit {
       attendanceHalfDayThreshold?: number;
       attendanceWorkingHours?: number;
       attendanceHolidays?: string[];
+      legalName?: string;
+      brandName?: string;
+      logo?: string;
+      companyType?: string;
+      size?: string;
+      website?: string;
+      companyEmail?: string;
+      companyPhone?: string;
+      addressLine1?: string;
+      addressLine2?: string;
+      city?: string;
+      state?: string;
+      pinCode?: string;
+      country?: string;
+      panNumber?: string;
+      gstNumber?: string;
+      cinNumber?: string;
+      tanNumber?: string;
+      pfNumber?: string;
+      esiNumber?: string;
+      ptNumber?: string;
+      departments?: string[];
+      designations?: string[];
+      workingDays?: string[];
+      timeZone?: string;
+      financialYearStart?: string;
+      currency?: string;
+      enabledModules?: string[];
     },
     userId?: string,
   ): Promise<Organization> {
@@ -161,6 +189,34 @@ export class OrganizationsService implements OnModuleInit {
         ...(patch.attendanceHolidays !== undefined
           ? { attendanceHolidays: patch.attendanceHolidays }
           : {}),
+        ...(patch.legalName !== undefined ? { legalName: patch.legalName.trim() || null } : {}),
+        ...(patch.brandName !== undefined ? { brandName: patch.brandName.trim() || null } : {}),
+        ...(patch.logo !== undefined ? { logo: patch.logo || null } : {}),
+        ...(patch.companyType !== undefined ? { companyType: patch.companyType } : {}),
+        ...(patch.size !== undefined ? { size: patch.size } : {}),
+        ...(patch.website !== undefined ? { website: patch.website.trim() || null } : {}),
+        ...(patch.companyEmail !== undefined ? { companyEmail: patch.companyEmail.trim() || null } : {}),
+        ...(patch.companyPhone !== undefined ? { companyPhone: patch.companyPhone.trim() || null } : {}),
+        ...(patch.addressLine1 !== undefined ? { addressLine1: patch.addressLine1.trim() || null } : {}),
+        ...(patch.addressLine2 !== undefined ? { addressLine2: patch.addressLine2.trim() || null } : {}),
+        ...(patch.city !== undefined ? { city: patch.city.trim() || null } : {}),
+        ...(patch.state !== undefined ? { state: patch.state } : {}),
+        ...(patch.pinCode !== undefined ? { pinCode: patch.pinCode.trim() || null } : {}),
+        ...(patch.country !== undefined ? { country: patch.country } : {}),
+        ...(patch.panNumber !== undefined ? { panNumber: patch.panNumber.trim().toUpperCase() || null } : {}),
+        ...(patch.gstNumber !== undefined ? { gstNumber: patch.gstNumber.trim().toUpperCase() || null } : {}),
+        ...(patch.cinNumber !== undefined ? { cinNumber: patch.cinNumber.trim().toUpperCase() || null } : {}),
+        ...(patch.tanNumber !== undefined ? { tanNumber: patch.tanNumber.trim().toUpperCase() || null } : {}),
+        ...(patch.pfNumber !== undefined ? { pfNumber: patch.pfNumber.trim() || null } : {}),
+        ...(patch.esiNumber !== undefined ? { esiNumber: patch.esiNumber.trim() || null } : {}),
+        ...(patch.ptNumber !== undefined ? { ptNumber: patch.ptNumber.trim() || null } : {}),
+        ...(patch.departments !== undefined ? { departments: patch.departments } : {}),
+        ...(patch.designations !== undefined ? { designations: patch.designations } : {}),
+        ...(patch.workingDays !== undefined ? { workingDays: patch.workingDays } : {}),
+        ...(patch.timeZone !== undefined ? { timeZone: patch.timeZone } : {}),
+        ...(patch.financialYearStart !== undefined ? { financialYearStart: patch.financialYearStart } : {}),
+        ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
+        ...(patch.enabledModules !== undefined ? { enabledModules: patch.enabledModules } : {}),
       },
     })) as Organization;
 
@@ -177,6 +233,29 @@ export class OrganizationsService implements OnModuleInit {
     }
 
     return updated;
+  }
+
+  async updateChecklistState(
+    id: string,
+    patch: {
+      onboardingCompleted?: boolean;
+      onboardingChecklistDismissed?: boolean;
+    },
+  ): Promise<Organization> {
+    return (await this.prisma.organization.update({
+      where: { id },
+      data: {
+        ...(patch.onboardingCompleted !== undefined
+          ? { onboardingCompleted: patch.onboardingCompleted }
+          : {}),
+        ...(patch.onboardingChecklistDismissed !== undefined
+          ? {
+              onboardingChecklistDismissed:
+                patch.onboardingChecklistDismissed,
+            }
+          : {}),
+      },
+    })) as Organization;
   }
 
   /**

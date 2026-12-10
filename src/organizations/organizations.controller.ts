@@ -83,6 +83,22 @@ export class OrganizationsController {
     );
   }
 
+  @Patch('me/checklist')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  async updateChecklist(
+    @CurrentMembership() membership: Membership,
+    @Body()
+    body: {
+      onboardingCompleted?: boolean;
+      onboardingChecklistDismissed?: boolean;
+    },
+  ): Promise<Organization> {
+    return this.organizationsService.updateChecklistState(
+      membership.organizationId,
+      body,
+    );
+  }
+
   /** The active company the signed-in user belongs to, based on X-Workspace-Id. */
   @Get('me')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
