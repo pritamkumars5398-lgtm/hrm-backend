@@ -249,23 +249,44 @@ function checkPortInUse(port: number): Promise<boolean> {
   );
 }
 
+async function isKeystoneBackendRunning(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`, {
+      signal: AbortSignal.timeout(1000),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { name?: string };
+    return data?.name === 'Keystone API';
+  } catch {
+    return false;
+  }
+}
+
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
   const inUse = await checkPortInUse(port);
   if (inUse) {
-    console.log(
-      `\n================================================================`,
+    const isKeystone = await isKeystoneBackendRunning(port);
+    if (isKeystone) {
+      console.log(
+        `\n================================================================`,
+      );
+      console.log(
+        ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
+      );
+      console.log(
+        ` (No second terminal needed. You can close this terminal window).`,
+      );
+      console.log(
+        `================================================================\n`,
+      );
+      process.exit(0);
+    }
+
+    console.error(
+      `\nERROR: Port ${port} is already in use by another process (not Keystone API). Stop that process or set a different PORT in .env.\n`,
     );
-    console.log(
-      ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
-    );
-    console.log(
-      ` (No second terminal needed. You can close this terminal window).`,
-    );
-    console.log(
-      `================================================================\n`,
-    );
-    process.exit(0);
+    process.exit(1);
   }
 
   // Must happen before NestFactory.create / Prisma client initialisation.
