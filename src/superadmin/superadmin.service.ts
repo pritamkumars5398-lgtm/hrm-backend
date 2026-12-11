@@ -9,6 +9,7 @@ export class SuperAdminService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.VERCEL) return;
     try {
       await this.seedPlans();
       await this.backfillSubscriptions();

@@ -1,8 +1,7 @@
 import { ValidationPipe, Logger, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ExpressAdapter } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
-import express, { json } from 'express';
+import { json } from 'express';
 import { AppModule } from './app.module';
 
 const logger = new Logger('Bootstrap');
@@ -306,14 +305,15 @@ async function getServerlessHandler(): Promise<(req: unknown, res: unknown) => v
   if (cachedHandler) return cachedHandler;
   if (!initPromise) {
     initPromise = (async () => {
-      const expressApp = express();
-      const app = await NestFactory.create(
-        AppModule,
-        new ExpressAdapter(expressApp),
-        { logger: ['log', 'warn', 'error'] },
-      );
+      const app = await NestFactory.create(AppModule, {
+        logger: ['log', 'warn', 'error'],
+      });
       configureApp(app);
       await app.init();
+      const expressApp = app.getHttpAdapter().getInstance() as (
+        req: unknown,
+        res: unknown,
+      ) => void;
       cachedHandler = expressApp;
       return expressApp;
     })().catch((err) => {

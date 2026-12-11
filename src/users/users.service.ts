@@ -94,6 +94,7 @@ export class UsersService implements OnModuleInit {
    * "Transactions are not supported by this deployment" and abort app startup.
    */
   async onModuleInit(): Promise<void> {
+    if (process.env.VERCEL) return;
     // Seeding must never take the whole app down: if the database is briefly
     // unreachable at boot (e.g. a DNS/Atlas blip), log and carry on so the
     // server still binds its port. Prisma reconnects per-request afterwards, and

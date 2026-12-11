@@ -30,6 +30,7 @@ export class PrismaService
   }
 
   async onModuleInit(): Promise<void> {
+    if (process.env.VERCEL) return;
     try {
       await this.$connect();
       this.logger.log('Connected to MongoDB');

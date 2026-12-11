@@ -38,6 +38,7 @@ export class OrganizationsService implements OnModuleInit {
    * (a replica set) and crash startup on a standalone mongod — see UsersService.
    */
   async onModuleInit(): Promise<void> {
+    if (process.env.VERCEL) return;
     try {
       const existing = await this.prisma.organization
         .findUnique({ where: { id: 'org-alderway' } })

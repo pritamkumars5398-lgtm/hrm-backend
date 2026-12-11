@@ -67,6 +67,7 @@ export class SuperAdminCommunicationService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    if (process.env.VERCEL) return;
     await this.ensureDefaults();
   }
 
