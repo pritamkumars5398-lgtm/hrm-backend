@@ -1,7 +1,8 @@
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe, Logger, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
-import { json } from 'express';
+import express, { json } from 'express';
 import { AppModule } from './app.module';
 
 const logger = new Logger('Bootstrap');
@@ -262,6 +263,72 @@ async function isKeystoneBackendRunning(port: number): Promise<boolean> {
   }
 }
 
+function configureApp(app: INestApplication): void {
+  app.use(json({ limit: '5mb' }));
+  app.use(cookieParser());
+
+  // The auth cookie is httpOnly, so the browser only sends it when the frontend
+  // asks with credentials — which requires an explicit origin, never a wildcard.
+  const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.enableCors({
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        origins.includes(origin) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
+    credentials: true,
+    exposedHeaders: ['X-Auth-Token'],
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+}
+
+let cachedHandler: ((req: unknown, res: unknown) => void) | null = null;
+let initPromise: Promise<(req: unknown, res: unknown) => void> | null = null;
+
+async function getServerlessHandler(): Promise<(req: unknown, res: unknown) => void> {
+  if (cachedHandler) return cachedHandler;
+  if (!initPromise) {
+    initPromise = (async () => {
+      const expressApp = express();
+      const app = await NestFactory.create(
+        AppModule,
+        new ExpressAdapter(expressApp),
+        { logger: ['log', 'warn', 'error'] },
+      );
+      configureApp(app);
+      await app.init();
+      cachedHandler = expressApp;
+      return expressApp;
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+export default async function handler(req: unknown, res: unknown) {
+  const server = await getServerlessHandler();
+  return server(req, res);
+}
+
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
   const inUse = await checkPortInUse(port);
@@ -299,39 +366,7 @@ async function bootstrap() {
   // Enable graceful shutdown hooks to cleanly disconnect Prisma/MongoDB on SIGTERM/SIGINT
   app.enableShutdownHooks();
 
-  app.use(json({ limit: '5mb' }));
-  app.use(cookieParser());
-
-  // The auth cookie is httpOnly, so the browser only sends it when the frontend
-  // asks with credentials — which requires an explicit origin, never a wildcard.
-  const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-
-  app.enableCors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        origins.includes(origin) ||
-        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
-      }
-    },
-    credentials: true,
-    exposedHeaders: ['X-Auth-Token'],
-  });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  configureApp(app);
 
   try {
     await app.listen(port);
@@ -355,4 +390,6 @@ async function bootstrap() {
   }
 }
 
-void bootstrap();
+if (!process.env.VERCEL) {
+  void bootstrap();
+}
