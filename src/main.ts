@@ -298,6 +298,39 @@ function configureApp(app: INestApplication): void {
   );
 }
 
+let cachedHandler: ((req: unknown, res: unknown) => void) | null = null;
+let initPromise: Promise<(req: unknown, res: unknown) => void> | null = null;
+
+async function getServerlessHandler(): Promise<
+  (req: unknown, res: unknown) => void
+> {
+  if (cachedHandler) return cachedHandler;
+  if (!initPromise) {
+    initPromise = (async () => {
+      const app = await NestFactory.create(AppModule, {
+        logger: ['log', 'warn', 'error'],
+      });
+      configureApp(app);
+      await app.init();
+      const expressApp = app.getHttpAdapter().getInstance() as (
+        req: unknown,
+        res: unknown,
+      ) => void;
+      cachedHandler = expressApp;
+      return expressApp;
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+export default async function handler(req: unknown, res: unknown) {
+  const server = await getServerlessHandler();
+  return server(req, res);
+}
+
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
   if (!process.env.VERCEL) {
@@ -363,4 +396,6 @@ async function bootstrap() {
   }
 }
 
-void bootstrap();
+if (!process.env.VERCEL) {
+  void bootstrap();
+}
