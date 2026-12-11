@@ -298,73 +298,46 @@ function configureApp(app: INestApplication): void {
   );
 }
 
-let cachedHandler: ((req: unknown, res: unknown) => void) | null = null;
-let initPromise: Promise<(req: unknown, res: unknown) => void> | null = null;
-
-async function getServerlessHandler(): Promise<(req: unknown, res: unknown) => void> {
-  if (cachedHandler) return cachedHandler;
-  if (!initPromise) {
-    initPromise = (async () => {
-      const app = await NestFactory.create(AppModule, {
-        logger: ['log', 'warn', 'error'],
-      });
-      configureApp(app);
-      await app.init();
-      const expressApp = app.getHttpAdapter().getInstance() as (
-        req: unknown,
-        res: unknown,
-      ) => void;
-      cachedHandler = expressApp;
-      return expressApp;
-    })().catch((err) => {
-      initPromise = null;
-      throw err;
-    });
-  }
-  return initPromise;
-}
-
-export default async function handler(req: unknown, res: unknown) {
-  const server = await getServerlessHandler();
-  return server(req, res);
-}
-
 async function bootstrap() {
   const port = Number(process.env.PORT ?? 3000);
-  const inUse = await checkPortInUse(port);
-  if (inUse) {
-    const isKeystone = await isKeystoneBackendRunning(port);
-    if (isKeystone) {
-      console.log(
-        `\n================================================================`,
+  if (!process.env.VERCEL) {
+    const inUse = await checkPortInUse(port);
+    if (inUse) {
+      const isKeystone = await isKeystoneBackendRunning(port);
+      if (isKeystone) {
+        console.log(
+          `\n================================================================`,
+        );
+        console.log(
+          ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
+        );
+        console.log(
+          ` (No second terminal needed. You can close this terminal window).`,
+        );
+        console.log(
+          `================================================================\n`,
+        );
+        process.exit(0);
+      }
+
+      console.error(
+        `\nERROR: Port ${port} is already in use by another process (not Keystone API). Stop that process or set a different PORT in .env.\n`,
       );
-      console.log(
-        ` SUCCESS: Backend server is ALREADY active on http://localhost:${port}`,
-      );
-      console.log(
-        ` (No second terminal needed. You can close this terminal window).`,
-      );
-      console.log(
-        `================================================================\n`,
-      );
-      process.exit(0);
+      process.exit(1);
     }
 
-    console.error(
-      `\nERROR: Port ${port} is already in use by another process (not Keystone API). Stop that process or set a different PORT in .env.\n`,
-    );
-    process.exit(1);
+    // Must happen before NestFactory.create / Prisma client initialisation.
+    await ensureMongoDB();
   }
 
-  // Must happen before NestFactory.create / Prisma client initialisation.
-  await ensureMongoDB();
-
   const app = await NestFactory.create(AppModule, {
-    logger: ['log', 'warn'], // suppress ERROR logs during port probes
+    logger: ['log', 'warn', 'error'],
   });
 
-  // Enable graceful shutdown hooks to cleanly disconnect Prisma/MongoDB on SIGTERM/SIGINT
-  app.enableShutdownHooks();
+  if (!process.env.VERCEL) {
+    // Enable graceful shutdown hooks to cleanly disconnect Prisma/MongoDB on SIGTERM/SIGINT
+    app.enableShutdownHooks();
+  }
 
   configureApp(app);
 
@@ -390,6 +363,4 @@ async function bootstrap() {
   }
 }
 
-if (!process.env.VERCEL) {
-  void bootstrap();
-}
+void bootstrap();
